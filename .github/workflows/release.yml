@@ -1,40 +1,55 @@
-# Publica una versión nueva de Punch.
+# Publica Punch automáticamente (extensión para Chrome y Firefox):
 #
-# Opción A (recomendada): pestaña Actions -> "Publicar versión" -> Run workflow -> elegir patch/minor/major.
-#   El workflow sube la versión en extension/manifest.json, cierra la sección del CHANGELOG,
-#   hace commit + tag vX.Y.Z, empaqueta y crea la Release con la extensión para Chrome y Firefox.
-#   (Punch Live no se publica en la Release: se descarga desde la carpeta punch-live del repo.)
-# Opción B: subir un tag a mano (git tag v1.5.0 && git push --tags) con la versión ya cambiada en el manifest.
+#   push a develop  -> sube el último número (patch), como pre-release       (1.4.0 -> 1.4.1)
+#   push a main     -> sube el del medio (minor), como la última versión     (1.4.3 -> 1.5.0)
+#   Pasar a 2.0.0 es a mano: Actions -> "Publicar versión" -> Run workflow -> major
 #
-# Firefox firmado (opcional): agregar los secretos AMO_JWT_ISSUER y AMO_JWT_SECRET
+# El número sale del tag más alto que exista (scripts/version.mjs); se crea el tag vX.Y.Z sobre el commit
+# y la Release con notas automáticas (commits y PRs desde la versión anterior). No hace commits.
+#
+# No publica si el push sólo cambia documentación (*.md, docs/), si crea una rama nueva,
+# o si el mensaje del commit dice [skip release].
+#
+# Firefox firmado (opcional): secretos AMO_JWT_ISSUER y AMO_JWT_SECRET
 # (https://addons.mozilla.org/developers/addon/api/key/). Sin ellos se publica el .zip sin firmar.
 name: Publicar versión
 
 on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
+      - '.github/dependabot.yml'
   workflow_dispatch:
     inputs:
       bump:
-        description: 'Qué número subir (patch = arreglos, minor = funciones nuevas, major = cambios grandes)'
+        description: 'Qué número subir (major = 2.0.0, a mano; minor y patch ya salen solos desde main y develop)'
         type: choice
         options: [patch, minor, major]
-        default: patch
-  push:
-    tags: ['v*.*.*']
+        default: major
 
 permissions:
   contents: write
 
+# Una publicación a la vez (aunque lleguen pushes a main y develop juntos): así dos versiones no
+# calculan el mismo número.
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
   release:
+    # Crear una rama (p. ej. develop desde main) no publica: sería el mismo código con otro número.
+    if: ${{ !github.event.created && !contains(github.event.head_commit.message, '[skip release]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # trae todos los tags para calcular la versión
 
       - uses: actions/setup-node@v5
         with:
@@ -43,31 +58,29 @@ jobs:
       - name: Verificaciones
         run: node scripts/check.mjs
 
-      - name: Subir versión, commit y tag
-        if: github.event_name == 'workflow_dispatch'
+      - name: Calcular la versión
         shell: bash
         env:
+          EVENT: ${{ github.event_name }}
           BUMP: ${{ inputs.bump }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          VERSION=$(node scripts/version.mjs "$BUMP")
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "release: v$VERSION"
-          git tag "v$VERSION"
-          git push origin HEAD "v$VERSION"
+          if [ "$EVENT" = "workflow_dispatch" ]; then KIND="$BUMP"
+          elif [ "$BRANCH" = "main" ]; then KIND=minor
+          else KIND=patch; fi
+          VERSION=$(node scripts/version.mjs next "$KIND")
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::El tag v$VERSION ya existe"; exit 1
+          fi
+          # Sólo main publica versiones "estables"; lo demás sale como pre-release.
+          if [ "$BRANCH" = "main" ]; then PRE=false; else PRE=true; fi
+          echo "Rama $BRANCH -> $KIND -> v$VERSION (pre-release: $PRE)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Comprobar que el tag coincide con el manifest
-        if: github.event_name == 'push'
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          VERSION=$(node scripts/version.mjs current)
-          if [ "v$VERSION" != "$TAG" ]; then echo "::error::El tag $TAG no coincide con manifest.json ($VERSION)"; exit 1; fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "PRE=$PRE" >> "$GITHUB_ENV"
 
       - name: Empaquetar
+        env:
+          PUNCH_VERSION: ${{ env.VERSION }}
         run: node scripts/build.mjs
 
       - name: Validar la versión de Firefox
@@ -93,12 +106,14 @@ jobs:
           for f in dist/signed/*.xpi; do mv "$f" "dist/punch-firefox-v$VERSION.xpi"; done
           (cd dist && sha256sum "punch-firefox-v$VERSION.xpi" >> SHA256SUMS.txt)
 
-      - name: Crear la Release
+      - name: Crear tag y Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/version.mjs notes "$VERSION" > notes.md
+          git tag "v$VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+          FLAGS=(--title "Punch v$VERSION" --target "$GITHUB_SHA" --generate-notes)
+          if [ "$PRE" = "true" ]; then FLAGS+=(--prerelease); else FLAGS+=(--latest); fi
           shopt -s nullglob
-          gh release create "v$VERSION" dist/*.zip dist/*.xpi dist/SHA256SUMS.txt \
-            --title "Punch v$VERSION" --notes-file notes.md
+          gh release create "v$VERSION" dist/*.zip dist/*.xpi dist/SHA256SUMS.txt "${FLAGS[@]}"

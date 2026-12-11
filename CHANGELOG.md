@@ -2,7 +2,7 @@
 
 Todos los cambios importantes de Punch se anotan acá. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
 
-Lo nuevo se anota bajo **[Sin publicar]**. Al publicar, el workflow lo pasa a la versión nueva.
+Cada Release de GitHub trae además notas automáticas con todos los commits. Acá se resumen los cambios importantes.
 
 ## [Sin publicar]
 

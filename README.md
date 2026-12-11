@@ -118,11 +118,18 @@ node scripts/build.mjs     # genera dist/: zips para Chrome y Firefox + SHA256SU
 powershell -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1
 ```
 
-### Publicar una versión
+### Ramas y versiones (automático)
 
-1. Anotá los cambios en [CHANGELOG.md](CHANGELOG.md), bajo **[Sin publicar]**.
-2. En GitHub: **Actions → Publicar versión → Run workflow**, y elegí `patch` (arreglos), `minor` (funciones nuevas) o `major` (cambios grandes).
-3. El workflow sube la versión, hace el tag, empaqueta y crea la Release con la extensión para **Chrome** y **Firefox** y sus SHA-256.
+| Rama | Cada push publica | Ejemplo |
+|---|---|---|
+| `develop` | sube el último número (*patch*), como *pre-release* | 1.4.0 → 1.4.1 → 1.4.2 |
+| `main` | sube el del medio (*minor*), como la última versión estable | 1.4.2 → 1.5.0 |
+
+- Se trabaja en `develop`. Cuando algo está listo para todos, se mergea a `main`.
+- El número sale del **tag más alto** que exista, sin importar la rama, así nunca se repite. El workflow crea el tag `vX.Y.Z` y la Release con la extensión para **Chrome** y **Firefox**, sus SHA-256 y notas automáticas (commits y PRs desde la versión anterior). No hace commits: la versión se escribe solo dentro del paquete.
+- **No publica** si el push solo cambia documentación (`*.md`, `docs/`) o si el mensaje del commit incluye `[skip release]`.
+- **Pasar a 2.0.0** es a mano: **Actions → Publicar versión → Run workflow → `major`**.
+- [CHANGELOG.md](CHANGELOG.md) es opcional, para resumir los cambios importantes.
 
 Para que la versión de Firefox salga **firmada**, agregá los secretos `AMO_JWT_ISSUER` y `AMO_JWT_SECRET` del repo. Las claves se sacan en [addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/).
 

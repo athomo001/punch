@@ -1,65 +1,56 @@
-// Sube la versión de Punch y prepara el CHANGELOG. Lo usa el workflow de publicación, y también se puede correr a mano.
+// Versionado de Punch a partir de los tags de git (vX.Y.Z). No modifica archivos: el número se escribe
+// sólo en el manifest del paquete (scripts/build.mjs con PUNCH_VERSION), así no hay commits del bot
+// ni conflictos al mergear develop -> main.
 //
-//   node scripts/version.mjs patch|minor|major|X.Y.Z   -> cambia extension/manifest.json y CHANGELOG.md, imprime la versión nueva
-//   node scripts/version.mjs current                   -> imprime la versión actual
-//   node scripts/version.mjs notes X.Y.Z               -> imprime las notas de esa versión (para la Release de GitHub)
+//   node scripts/version.mjs latest           -> el tag más alto (entre todas las ramas), sin la "v"
+//   node scripts/version.mjs next patch       -> push a develop:  1.4.0 -> 1.4.1
+//   node scripts/version.mjs next minor       -> push a main:     1.4.3 -> 1.5.0
+//   node scripts/version.mjs next major       -> a mano (Run workflow): 1.9.2 -> 2.0.0
 //
-// CHANGELOG.md: lo nuevo se anota bajo "## [Sin publicar]"; al publicar, ese bloque pasa a "## [X.Y.Z] - fecha".
+// Sin tags todavía, la primera versión es la de extension/manifest.json tal cual.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MANIFEST = join(ROOT, 'extension', 'manifest.json');
-const CHANGELOG = join(ROOT, 'CHANGELOG.md');
-const UNRELEASED = '## [Sin publicar]';
-
-const [cmd, arg] = process.argv.slice(2);
-const manifestText = readFileSync(MANIFEST, 'utf8');
-const current = JSON.parse(manifestText).version;
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
+const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)$/;
 
 function fail(msg) {
   console.error(msg);
   process.exit(1);
 }
 
-function bump(v, kind) {
-  const m = SEMVER.exec(v);
-  if (!m) fail(`Versión actual inválida: ${v}`);
-  let [maj, min, pat] = m.slice(1).map(Number);
-  if (kind === 'major') [maj, min, pat] = [maj + 1, 0, 0];
-  else if (kind === 'minor') [min, pat] = [min + 1, 0];
-  else if (kind === 'patch') pat++;
-  else if (SEMVER.test(kind)) return kind;
-  else fail('Uso: node scripts/version.mjs patch|minor|major|X.Y.Z|current|notes X.Y.Z');
-  return `${maj}.${min}.${pat}`;
+function latestTag() {
+  const out = execFileSync('git', ['tag', '--list', 'v*'], { cwd: ROOT, encoding: 'utf8' });
+  const versions = out
+    .split(/\r?\n/)
+    .map((t) => SEMVER.exec(t.trim()))
+    .filter(Boolean)
+    .map((m) => m.slice(1).map(Number))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  return versions.at(-1) || null;
 }
 
-function notes(v) {
-  const text = readFileSync(CHANGELOG, 'utf8');
-  const start = text.indexOf(`## [${v}]`);
-  if (start < 0) return `Punch v${v}`;
-  const rest = text.slice(start).split('\n').slice(1);
-  const end = rest.findIndex((l) => l.startsWith('## ['));
-  return rest.slice(0, end < 0 ? undefined : end).join('\n').trim() || `Punch v${v}`;
-}
+const [cmd, kind] = process.argv.slice(2);
+const latest = latestTag();
 
-if (cmd === 'current') {
-  console.log(current);
-} else if (cmd === 'notes') {
-  if (!SEMVER.test(arg || '')) fail('Uso: node scripts/version.mjs notes X.Y.Z');
-  console.log(notes(arg));
+if (cmd === 'latest') {
+  console.log(latest ? latest.join('.') : '');
+} else if (cmd === 'next') {
+  if (!latest) {
+    const base = JSON.parse(readFileSync(join(ROOT, 'extension', 'manifest.json'), 'utf8')).version;
+    if (!SEMVER.test(base)) fail(`Versión inválida en manifest.json: ${base}`);
+    console.log(base); // primera publicación
+  } else {
+    let [maj, min, pat] = latest;
+    if (kind === 'major') [maj, min, pat] = [maj + 1, 0, 0];
+    else if (kind === 'minor') [min, pat] = [min + 1, 0];
+    else if (kind === 'patch') pat++;
+    else fail('Uso: node scripts/version.mjs next major|minor|patch');
+    console.log(`${maj}.${min}.${pat}`);
+  }
 } else {
-  const next = bump(current, cmd);
-  if (next === current) fail(`La versión ya es ${current}`);
-  // Se reemplaza sólo el campo version, sin reformatear el resto del manifest.
-  writeFileSync(MANIFEST, manifestText.replace(/("version"\s*:\s*")[^"]+(")/, `$1${next}$2`));
-
-  const log = readFileSync(CHANGELOG, 'utf8');
-  if (!log.includes(UNRELEASED)) fail(`CHANGELOG.md no tiene la sección "${UNRELEASED}"`);
-  const date = new Date().toISOString().slice(0, 10);
-  writeFileSync(CHANGELOG, log.replace(UNRELEASED, `${UNRELEASED}\n\n## [${next}] - ${date}`));
-  console.log(next);
+  fail('Uso: node scripts/version.mjs latest | next major|minor|patch');
 }

@@ -9,7 +9,8 @@
 //   punch-live-vX.Y.Z.zip        sólo con --live (incluye Punch.exe si existe dist/Punch.exe)
 //   SHA256SUMS.txt               huellas para verificar las descargas
 //
-// La versión sale de extension/manifest.json (fuente única; se sube con scripts/version.mjs).
+// Versión: la de extension/manifest.json, o PUNCH_VERSION si viene (la calcula el workflow con scripts/version.mjs
+// a partir de los tags). Sólo se escribe en el manifest del paquete; el del repo no se toca.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -122,7 +123,8 @@ function firefoxManifest(m) {
 
 // ---------- Build ----------
 const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
-const version = manifest.version;
+const version = process.env.PUNCH_VERSION || manifest.version;
+manifest.version = version;
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Versión inválida en manifest.json: ${version}`);
 
 // Se borra lo generado antes, pero se conserva Punch.exe si lo compiló el paso anterior (CI).
