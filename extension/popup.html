@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 14px system-ui, sans-serif; width: 270px; margin: 12px; color: #222; }
+    button { width: 100%; padding: 10px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; background: #1a73e8; color: #fff; }
+    button.on { background: #5f6368; }
+    label { display: flex; gap: 6px; align-items: center; margin: 12px 0; }
+    details { margin-top: 8px; color: #555; }
+    input[type=password] { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px; }
+    small { color: #777; }
+    button.sec { margin-top: 8px; padding: 7px; font-size: 13px; background: #e8f0fe; color: #1a4fa0; }
+    button.danger { background: #fce8e6; color: #a50e0e; }
+    #diag label { margin: 6px 0; font-size: 12px; }
+    fieldset { border: 1px solid #dadce0; border-radius: 6px; margin: 10px 0 4px; padding: 4px 8px 6px; }
+    legend { font-size: 12px; color: #555; padding: 0 4px; }
+    fieldset label { margin: 6px 0; align-items: flex-start; }
+    fieldset label small { display: block; }
+    textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: 12px ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <h1 style="display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 10px">
+    <img src="icons/icon32.png" width="24" height="24" alt=""> Punch
+  </h1>
+  <p id="permBox" hidden style="margin:0 0 8px;font-size:12px;color:#a50e0e">
+    Punch necesita permiso para leer las páginas y traducirlas.
+    <button id="perm" class="sec">Dar permiso</button>
+  </p>
+  <button id="toggle">Traducir esta pestaña</button>
+  <fieldset id="mode">
+    <legend>Palabras técnicas</legend>
+    <label><input type="radio" name="termMode" value="tecnico"> <span>Técnico <small>Deja la jerga de informática en inglés: playbook, pipeline, endpoint, payload…</small></span></label>
+    <label><input type="radio" name="termMode" value="literal"> <span>Literal <small>Traduce todo al español, tal cual lo hace Google.</small></span></label>
+  </fieldset>
+  <label><input type="checkbox" id="auto"> Traducir siempre <b id="host"></b></label>
+  <label><input type="checkbox" id="subs"> Subtítulos en español en videos</label>
+  <small style="display:block;margin:-6px 0 8px">¿Video sin subtítulos? Abrí <b>Punch Live</b> (carpeta <code>punch-live</code>): traduce el audio en vivo.</small>
+  <small>Atajo: Alt+T</small>
+  <p id="error" style="color:#c5221f;margin:8px 0 0;font-size:12px"></p>
+  <details id="diag">
+    <summary>Diagnóstico <small id="diagCount"></small></summary>
+    <small>Registro local (no sale de tu PC) de lo que se tradujo y lo que se resistió, para ir mejorando Punch.</small>
+    <button id="flag" class="sec">⚑ Esta página tiene partes sin traducir</button>
+    <button id="download" class="sec">⬇ Descargar registro (.json)</button>
+    <button id="clear" class="sec danger">Borrar registro</button>
+    <label><input type="checkbox" id="diagEnabled"> Registrar mientras traduzco</label>
+    <label><input type="checkbox" id="diagSamples"> Incluir muestras de texto (números y emails ocultos)</label>
+    <p id="diagMsg" style="color:#137333;margin:4px 0 0;font-size:12px"></p>
+  </details>
+  <details>
+    <summary>Mis términos <small id="termsCount"></small></summary>
+    <small>Se usan en modo Técnico. Una por línea:<br>
+      <code>runbook</code> → queda en inglés<br>
+      <code>deployment = despliegue</code> → siempre se traduce así</small>
+    <textarea id="terms" rows="6" spellcheck="false" placeholder="runbook&#10;deployment = despliegue"></textarea>
+    <button id="saveTerms" class="sec">Guardar y volver a traducir</button>
+  </details>
+  <details>
+    <summary>Opcional: clave de Google Cloud</summary>
+    <small>Sin clave usa el traductor gratuito de Google. Con clave usa la API oficial (más estable, sin límites raros).</small>
+    <input type="password" id="key" placeholder="API key de Cloud Translation">
+  </details>
+  <script src="popup.js"></script>
+</body>
+</html>

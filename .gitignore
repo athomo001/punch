@@ -1,0 +1,13 @@
+# Generado por scripts/build.mjs y la CI
+dist/
+# Se compila en GitHub Actions (build-punch-exe.ps1); no se versiona el binario
+punch-live/Punch.exe
+*.exe
+
+node_modules/
+web-ext-artifacts/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

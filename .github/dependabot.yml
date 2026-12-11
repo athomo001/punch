@@ -1,0 +1,7 @@
+# Mantiene al día las GitHub Actions usadas en los workflows.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

@@ -1,0 +1,33 @@
+name: Página que no se traduce bien
+description: Partes que quedan en inglés, palabras mal traducidas o una página que se rompe al traducir
+labels: [traducción]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: Página
+      description: Dirección de la página (sin datos personales). Si es un curso privado, contá en qué plataforma.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: ¿Qué pasa?
+      description: Qué quedó sin traducir o qué se tradujo mal. Una captura ayuda mucho.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Modo
+      options: [Técnico, Literal]
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador y versión de Punch
+      placeholder: Chrome 131, Punch 1.4.0
+  - type: textarea
+    id: diag
+    attributes:
+      label: Registro de diagnóstico (opcional)
+      description: Popup → Diagnóstico → "⚑ Esta página tiene partes sin traducir" → "Descargar registro". Revisalo antes de adjuntarlo (contiene direcciones de páginas).

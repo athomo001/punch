@@ -1,0 +1,35 @@
+﻿# Glosario de Punch Live: "traducción mala = como querés que aparezca". Una por línea.
+# Se aplica después de traducir, sin importar mayúsculas. Las líneas con # se ignoran.
+# Guardá el archivo y reiniciá Punch Live para que tome los cambios.
+libros de jugadas = playbooks
+libro de jugadas = playbook
+manuales de estrategias = playbooks
+manual de estrategias = playbook
+libros de estrategias = playbooks
+libro de estrategias = playbook
+libros de ejecución = runbooks
+libro de ejecución = runbook
+canalizaciones = pipelines
+canalización = pipeline
+tuberías = pipelines
+puntos finales = endpoints
+punto final = endpoint
+cargas útiles = payloads
+carga útil = payload
+solicitudes de extracción = pull requests
+solicitud de extracción = pull request
+búsqueda de amenazas = threat hunting
+entorno limitado = sandbox
+caja de arena = sandbox
+apretón de manos = handshake
+protocolo de enlace de tres vías = three-way handshake
+protocolo de enlace = handshake
+confianza cero = zero trust
+pruebas de humo = smoke tests
+puerto troncal = trunk port
+etapa de prueba = staging
+cápsulas = pods
+Acciones de GitHub = GitHub Actions
+Equipos de Microsoft = Microsoft Teams
+Tallo de frijol elástico = Elastic Beanstalk
+fuego salvaje = WildFire

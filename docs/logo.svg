@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260" role="img" aria-labelledby="t d">
+  <title id="t">Punch</title>
+  <desc id="d">Punch: traduce páginas y videos técnicos del inglés al español</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1020"/>
+      <stop offset="0.55" stop-color="#2a0f18"/>
+      <stop offset="1" stop-color="#3d0b14"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.18" cy="0.5" r="0.45">
+      <stop offset="0" stop-color="#ef3340" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ef3340" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#9e0f1d"/>
+      <stop offset="0.28" stop-color="#ef3340"/>
+      <stop offset="0.42" stop-color="#ff6b75"/>
+      <stop offset="0.6" stop-color="#e0283a"/>
+      <stop offset="1" stop-color="#7d0a16"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#8a9099"/>
+      <stop offset="0.4" stop-color="#f2f4f7"/>
+      <stop offset="1" stop-color="#7a808a"/>
+    </linearGradient>
+    <linearGradient id="word" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffd9dc"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="260" rx="28" fill="url(#bg)"/>
+  <rect width="960" height="260" rx="28" fill="url(#glow)"/>
+  <!-- rayos de fondo -->
+  <g stroke="#ffd21f" stroke-opacity="0.08" stroke-width="2">
+    <path d="M60 30 L250 230"/><path d="M110 20 L300 220"/><path d="M20 90 L160 250"/>
+  </g>
+
+  <!-- lata (mismo dibujo que el ícono, escalado) -->
+  <g transform="translate(70 20) scale(1.72)" filter="url(#shadow)">
+    <ellipse cx="64" cy="110" rx="28" ry="7" fill="url(#metal)"/>
+    <path d="M34 30 Q34 24 40 21 L88 21 Q94 24 94 30 L94 104 Q94 112 64 112 Q34 112 34 104 Z" fill="url(#body)"/>
+    <path d="M34 62 C48 52 58 74 72 64 C82 57 88 58 94 60 L94 72 C88 70 82 69 72 76 C58 86 48 64 34 74 Z" fill="#fff" opacity="0.95"/>
+    <path d="M68 30 L50 62 L62 62 L56 92 L78 54 L66 54 L74 30 Z" fill="#ffd21f" stroke="#7d0a16" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M40 21 Q42 14 48 13 L80 13 Q86 14 88 21 Z" fill="url(#metal)"/>
+    <ellipse cx="64" cy="13" rx="16" ry="4" fill="#c9ced6" stroke="#80868f" stroke-width="1.5"/>
+    <ellipse cx="67" cy="12.5" rx="6" ry="2.2" fill="none" stroke="#5f656e" stroke-width="1.8"/>
+    <rect x="44" y="26" width="5" height="78" rx="2.5" fill="#fff" opacity="0.28"/>
+  </g>
+
+  <!-- nombre y lema -->
+  <text x="330" y="128" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-2" fill="url(#word)">Punch</text>
+  <text x="334" y="172" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="25" fill="#f3c6ca">Páginas y videos técnicos, del inglés al español.</text>
+  <!-- chips -->
+  <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="600">
+    <rect x="334" y="194" width="150" height="32" rx="16" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.25"/>
+    <text x="409" y="215" text-anchor="middle" fill="#fff">Chrome · Firefox</text>
+    <rect x="494" y="194" width="168" height="32" rx="16" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.25"/>
+    <text x="578" y="215" text-anchor="middle" fill="#fff">Subtítulos en vivo</text>
+    <rect x="672" y="194" width="226" height="32" rx="16" fill="#ffd21f" fill-opacity="0.16" stroke="#ffd21f" stroke-opacity="0.6"/>
+    <text x="785" y="215" text-anchor="middle" fill="#ffe680">playbook ≠ libro de jugadas</text>
+  </g>
+</svg>

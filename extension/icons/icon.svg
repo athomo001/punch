@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <!-- sombreado horizontal para que el cuerpo se vea cilíndrico -->
+    <linearGradient id="body" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#9e0f1d"/>
+      <stop offset="0.28" stop-color="#ef3340"/>
+      <stop offset="0.42" stop-color="#ff6b75"/>
+      <stop offset="0.6" stop-color="#e0283a"/>
+      <stop offset="1" stop-color="#7d0a16"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#8a9099"/>
+      <stop offset="0.4" stop-color="#f2f4f7"/>
+      <stop offset="1" stop-color="#7a808a"/>
+    </linearGradient>
+  </defs>
+  <!-- base metálica -->
+  <ellipse cx="64" cy="110" rx="28" ry="7" fill="url(#metal)"/>
+  <!-- cuerpo -->
+  <path d="M34 30 Q34 24 40 21 L88 21 Q94 24 94 30 L94 104 Q94 112 64 112 Q34 112 34 104 Z" fill="url(#body)"/>
+  <!-- franja ondulada -->
+  <path d="M34 62 C48 52 58 74 72 64 C82 57 88 58 94 60 L94 72 C88 70 82 69 72 76 C58 86 48 64 34 74 Z" fill="#fff" opacity="0.95"/>
+  <!-- rayo amarillo -->
+  <path d="M68 30 L50 62 L62 62 L56 92 L78 54 L66 54 L74 30 Z" fill="#ffd21f" stroke="#7d0a16" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- cuello y tapa -->
+  <path d="M40 21 Q42 14 48 13 L80 13 Q86 14 88 21 Z" fill="url(#metal)"/>
+  <ellipse cx="64" cy="13" rx="16" ry="4" fill="#c9ced6" stroke="#80868f" stroke-width="1.5"/>
+  <!-- anilla -->
+  <ellipse cx="67" cy="12.5" rx="6" ry="2.2" fill="none" stroke="#5f656e" stroke-width="1.8"/>
+  <!-- brillo -->
+  <rect x="44" y="26" width="5" height="78" rx="2.5" fill="#fff" opacity="0.28"/>
+</svg>

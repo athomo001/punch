@@ -1,0 +1,107 @@
+# Publica una versión nueva de Punch.
+#
+# Opción A (recomendada): pestaña Actions -> "Publicar versión" -> Run workflow -> elegir patch/minor/major.
+#   El workflow sube la versión en extension/manifest.json, cierra la sección del CHANGELOG,
+#   hace commit + tag vX.Y.Z, empaqueta y crea la Release con los .zip.
+# Opción B: subir un tag a mano (git tag v1.5.0 && git push --tags) con la versión ya cambiada en el manifest.
+#
+# Firefox firmado (opcional): agregar los secretos AMO_JWT_ISSUER y AMO_JWT_SECRET
+# (https://addons.mozilla.org/developers/addon/api/key/). Sin ellos se publica el .zip sin firmar.
+name: Publicar versión
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Qué número subir (patch = arreglos, minor = funciones nuevas, major = cambios grandes)'
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verificaciones
+        run: node scripts/check.mjs
+
+      - name: Subir versión, commit y tag
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          VERSION=$(node scripts/version.mjs "$BUMP")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "release: v$VERSION"
+          git tag "v$VERSION"
+          git push origin HEAD "v$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Comprobar que el tag coincide con el manifest
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(node scripts/version.mjs current)
+          if [ "v$VERSION" != "$TAG" ]; then echo "::error::El tag $TAG no coincide con manifest.json ($VERSION)"; exit 1; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Compilar Punch.exe
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1 -Out dist/Punch.exe
+
+      - name: Empaquetar
+        run: node scripts/build.mjs
+
+      - name: Validar la versión de Firefox
+        run: npx --yes web-ext@8 lint --source-dir dist/firefox
+
+      # Los secretos no se pueden usar directo en "if:"; este paso sólo dice si existen, sin exponerlos.
+      - name: ¿Hay claves de AMO?
+        id: amo
+        shell: bash
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+        run: echo "enabled=$([ -n "$AMO_JWT_ISSUER" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Firmar para Firefox
+        if: steps.amo.outputs.enabled == 'true'
+        shell: bash
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          npx --yes web-ext@8 sign --source-dir dist/firefox --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --artifacts-dir dist/signed
+          for f in dist/signed/*.xpi; do mv "$f" "dist/punch-firefox-v$VERSION.xpi"; done
+          (cd dist && sha256sum "punch-firefox-v$VERSION.xpi" >> SHA256SUMS.txt)
+
+      - name: Crear la Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/version.mjs notes "$VERSION" > notes.md
+          shopt -s nullglob
+          gh release create "v$VERSION" dist/*.zip dist/*.xpi dist/SHA256SUMS.txt \
+            --title "Punch v$VERSION" --notes-file notes.md

@@ -1,0 +1,22 @@
+name: Error o idea
+description: Algo que falla (extensión o Punch Live) o una mejora
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Parte
+      options: [Extensión, Punch Live, Otra]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: ¿Qué pasa o qué proponés?
+      description: Pasos para reproducirlo, qué esperabas y qué pasó. Para Punch Live, adjuntá %APPDATA%\PunchLive\error.log si existe.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Entorno
+      placeholder: Windows 11 24H2, Chrome 131, Punch 1.4.0

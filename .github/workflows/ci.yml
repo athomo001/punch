@@ -1,0 +1,54 @@
+# Verifica cada push y pull request: sintaxis, glosario, scripts de PowerShell, empaquetado y validación de Firefox.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verificaciones (sintaxis, manifest, glosario)
+        run: node scripts/check.mjs
+
+      - name: Sintaxis de los scripts de PowerShell
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem punch-live -Filter *.ps1) {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs)
+            foreach ($e in $errs) { Write-Host "::error file=punch-live/$($f.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
+
+      - name: Compilar Punch.exe
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1 -Out dist/Punch.exe
+
+      - name: Empaquetar
+        run: node scripts/build.mjs
+
+      - name: Validar la versión de Firefox (web-ext lint)
+        run: npx --yes web-ext@8 lint --source-dir dist/firefox
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: punch-paquetes
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          retention-days: 14
