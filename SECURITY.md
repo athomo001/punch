@@ -14,7 +14,8 @@ Solo se mantiene la última versión publicada.
 |---|---|
 | `host_permissions: <all_urls>` | Leer y reemplazar el texto de las páginas que pedís traducir, incluidos los iframes de otros dominios (los cursos los usan mucho). |
 | `scripting` | Inyectar el traductor en pestañas y frames que ya estaban abiertos antes de instalar o encender Punch. |
-| `storage` | Guardar ajustes, sitios de "Traducir siempre", "Mis términos", la clave opcional de Google Cloud y el registro de diagnóstico local. |
+| `storage` | Guardar ajustes, sitios de "Traducir siempre", "Mis términos", las excepciones por sitio ("dejar en inglés"), la clave opcional de Google Cloud y el registro de diagnóstico local. |
+| `contextMenus` | La opción "Punch: dejar en inglés" del clic derecho sobre texto seleccionado. |
 | Content script en el mundo `MAIN` (`page-hook.js`) | Detectar componentes que crean Shadow DOM tarde. Solo agrega un atributo marcador: no lee ni envía datos. |
 
 Conexiones de red: solo `translate.googleapis.com` (gratuito) o `translation.googleapis.com` (con clave), siempre por HTTPS. No hay código remoto, `eval` ni analíticas.
@@ -25,6 +26,7 @@ Conexiones de red: solo `translate.googleapis.com` (gratuito) o `translation.goo
 |---|---|
 | **Inyección de HTML/scripts** a través de la traducción (una traducción maliciosa o con `<script>`) | Las traducciones se escriben solo como texto (`nodeValue`, `setAttribute`), nunca como HTML. En modo Técnico, el HTML de marcado que va a Google se escapa antes de enviarse, y la respuesta se limpia de etiquetas y se decodifica a texto plano. Los subtítulos se crean como `VTTCue`, que no ejecuta HTML. |
 | **Una página maliciosa intenta controlar la extensión** | Los mensajes solo se aceptan de la propia extensión (`sender.id`). Las órdenes que cambian estado o exportan datos (encender la traducción en una pestaña, marcar, exportar o borrar el registro, cambiar de modo) **solo se aceptan desde el popup**, nunca desde un content script. Los pedidos de traducción se validan: máximo 200 textos de hasta 5000 caracteres. |
+| **Una página intenta deshacer o crear excepciones** ("dejar en inglés") | Solo se crean desde el menú del clic derecho, que es parte del navegador y la página no puede activarlo. El aviso con **Deshacer** vive en un Shadow DOM cerrado y solo acepta clics reales (`isTrusted`). El texto del aviso se escribe como texto, nunca como HTML. |
 | **Bloqueo de la página por expresiones regulares** (ReDoS) con textos enormes | Los textos se recortan antes de aplicar expresiones en el diagnóstico. Las expresiones del glosario no tienen cuantificadores anidados ambiguos, y los términos de "Mis términos" se escapan antes de armar la expresión. |
 | **Bucles infinitos** con páginas que revierten el texto | Después de 5 reversiones del mismo nodo, Punch deja de insistir. |
 | **Fuga de datos** | El texto que se traduce va a Google (necesario para traducir; está avisado en el README y en [PRIVACY.md](PRIVACY.md)). El registro de diagnóstico es local, guarda URLs sin `?query` ni `#hash`, y enmascara números y emails en las muestras de texto (también se puede desactivar). |

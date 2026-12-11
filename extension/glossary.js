@@ -174,13 +174,18 @@ self.PunchGlossary = (() => {
   }
 
   // Devuelve el texto en HTML con los términos técnicos marcados para que Google no los toque.
-  function protect(text, customText) {
+  //   opts.builtin = false -> sin el glosario incorporado (modo Literal)
+  //   opts.keep = [frases] -> además, estas frases exactas quedan en inglés (excepciones del sitio)
+  function protect(text, customText, opts = {}) {
     const c = parseCustom(customText);
     const found = [];
+    if (opts.keep?.length) findAll(build(opts.keep, 'gi', false), text, 0, found);
     findAll(c.re, text, 0, found, (w) => customOut(w, c)); // lo tuyo manda
-    findAll(namesRe, text, 1, found);
-    findAll(termsRe, text, 1, found);
-    PATTERNS.forEach((re) => findAll(re, text, 2, found));
+    if (opts.builtin !== false) {
+      findAll(namesRe, text, 1, found);
+      findAll(termsRe, text, 1, found);
+      PATTERNS.forEach((re) => findAll(re, text, 2, found));
+    }
     found.sort((a, b) => a.prio - b.prio || b.end - b.start - (a.end - a.start));
     // Los verbos excluidos bloquean el glosario incorporado, pero no "Mis términos" (prioridad 0).
     const blocks = [];
@@ -223,5 +228,49 @@ self.PunchGlossary = (() => {
     );
   }
 
-  return { protect, unprotect, TERMS, NAMES };
+  // ---------- Alinear: qué palabras del inglés corresponden a un pedazo traducido ----------
+  // sentence = texto original en inglés; phrase = el pedazo seleccionado, retraducido al inglés.
+  // Devuelve el fragmento EXACTO del original (mismas mayúsculas) o null si no hay uno parecido.
+  function align(sentence, phrase) {
+    const p = String(phrase || '').trim();
+    if (!p) return null;
+    // Exacto, pero con palabras completas ("pipe" no debe cortar "pipeline" por la mitad).
+    const exact = new RegExp('(?<![\\w])' + escRe(p).replace(/\s+/g, '\\s+') + '(?![\\w])', 'i').exec(sentence);
+    if (exact) return exact[0];
+    const words = [...sentence.matchAll(/[\w'’-]+(?:\.[\w'’-]+)*/g)].map((m) => ({
+      w: m[0].toLowerCase(),
+      s: m.index,
+      e: m.index + m[0].length,
+    }));
+    const P = p.toLowerCase().match(/[\w'’-]+(?:\.[\w'’-]+)*/g) || [];
+    if (!P.length || !words.length) return null;
+    const compact = (s) => s.replace(/[\s-]+/g, '');
+    // "pipe" ~ "pipeline", "extended" ~ "extend": mismo comienzo y al menos 4 letras.
+    const like = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+    let best = null;
+    let bestScore = 0;
+    for (let n = Math.max(1, P.length - 1); n <= P.length + 1; n++) {
+      for (let s = 0; s + n <= words.length; s++) {
+        const g = words.slice(s, s + n);
+        let score;
+        if (compact(g.map((x) => x.w).join('')) === compact(P.join(''))) score = 1; // "check box" = "checkbox"
+        else {
+          const used = new Set();
+          let hits = 0;
+          for (const w of P) {
+            const j = g.findIndex((x, k) => !used.has(k) && like(x.w, w));
+            if (j >= 0) {
+              used.add(j);
+              hits++;
+            }
+          }
+          score = hits / Math.max(n, P.length);
+        }
+        if (score > bestScore) [best, bestScore] = [g, score];
+      }
+    }
+    return best && bestScore >= 0.6 ? sentence.slice(best[0].s, best.at(-1).e) : null;
+  }
+
+  return { protect, unprotect, align, TERMS, NAMES };
 })();

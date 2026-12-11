@@ -31,6 +31,7 @@ Punch nació estudiando cursos técnicos en inglés en plataformas de e-learning
 - **Traduce lo que el navegador no traduce:** contenido que aparece después de cargar, iframes (incluso de otros dominios), Shadow DOM abierto y cerrado, y atributos como `title`, `alt` y `placeholder`. Ignora a propósito `translate="no"`.
 - **Modo Técnico:** unos 350 términos de DevOps, redes y ciberseguridad, nombres de productos y fragmentos que parecen código quedan en inglés. Ejemplo: *"Utilice playbooks de Cortex XSOAR para… enriquecer la payload desde cada endpoint"*. Si preferís traducir todo, está el **modo Literal**.
 - **Mis términos:** agregás tus propias palabras, para que queden en inglés (`runbook`) o se traduzcan siempre igual (`deployment = despliegue`).
+- **Vos decidís qué queda en inglés:** seleccioná algo traducido → clic derecho → **"Punch: dejar en inglés"**. Vuelve al inglés solo **ese texto en ese sitio**: un botón como "Ignore outputs", o una palabra dentro de una frase. Las demás apariciones se siguen traduciendo, y Punch lo recuerda la próxima vez.
 - **Subtítulos de video:** agrega una pista "Español (Punch)" a los videos HTML5 que traen subtítulos en inglés.
 - **Punch Live:** para videos sin subtítulos, reuniones o webinars. Usa los *Subtítulos en directo* de Windows para pasar el audio a texto y lo muestra traducido en una barra que se puede mover y agrandar. Las palabras aparecen letra por letra y deja ver las frases anteriores.
 - **Diagnóstico local:** registra qué partes de una página no se pudieron traducir, para mejorar Punch. El registro no sale de tu PC.
@@ -62,7 +63,8 @@ La guía completa está en **[punch-live/README.md](punch-live/README.md)**.
 - Clic en el ícono de Punch → **Traducir esta pestaña**, o **Alt+T**. Para volver al inglés, otra vez lo mismo.
 - **Traducir siempre (sitio)**: traduce ese sitio cada vez que lo abrís.
 - **Palabras técnicas**: elegí entre **Técnico** y **Literal**.
-- **Mis términos**: una palabra por línea, por ejemplo `runbook` o `deployment = despliegue`.
+- **Mis términos**: una palabra por línea, por ejemplo `runbook` o `deployment = despliegue`. Vale en todos los sitios.
+- **Clic derecho → "Punch: dejar en inglés"** sobre un texto traducido: lo deja en inglés solo en ese lugar del sitio, con **Deshacer** en el aviso. El popup muestra cuántas excepciones tiene el sitio y permite borrarlas.
 - **Clave de Google Cloud** (opcional): si traducís mucho, usá la API oficial de Cloud Translation. Es más estable y tiene menos límites.
 
 ## Límites
@@ -81,6 +83,7 @@ Antes de usarlo, conviene saber qué **no** hace:
   - Depende de Subtítulos en directo de Windows, así que la calidad depende de cómo se escuche el audio.
   - Va 1 o 2 segundos atrasado.
   - Windows puede mostrar una advertencia la primera vez que abrís `Punch Live.cmd`, porque es un script descargado de internet.
+- **"Dejar en inglés" sobre un pedazo de frase:** Punch retraduce lo que seleccionaste para encontrar las palabras originales. Si no las encuentra, ofrece dejar toda la frase en inglés. Las excepciones son por sitio y se guardan solo en ese navegador.
 - **Firefox:** está menos probado que Chrome.
 
 ## Privacidad

@@ -26,10 +26,11 @@ class HttpError extends Error {
   }
 }
 
-async function googleFree(texts, html) {
+async function googleFree(texts, html, sl = 'en', tl = 'es') {
   const body = new URLSearchParams();
   texts.forEach((t) => body.append('q', t));
-  const r = await fetch('https://translate.googleapis.com/translate_a/t?client=gtx&sl=en&tl=es' + (html ? '&format=html' : ''), {
+  const url = `https://translate.googleapis.com/translate_a/t?client=gtx&sl=${sl}&tl=${tl}` + (html ? '&format=html' : '');
+  const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
     body,
@@ -40,12 +41,12 @@ async function googleFree(texts, html) {
   return arr.map((x) => (Array.isArray(x) ? x[0] : x));
 }
 
-async function googleCloud(texts, key, html) {
+async function googleCloud(texts, key, html, sl = 'en', tl = 'es') {
   const r = await fetch('https://translation.googleapis.com/language/translate/v2', {
     method: 'POST',
     // La clave va en un header y no en la URL, para que no quede en logs.
     headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
-    body: JSON.stringify({ q: texts, source: 'en', target: 'es', format: html ? 'html' : 'text' }),
+    body: JSON.stringify({ q: texts, source: sl, target: tl, format: html ? 'html' : 'text' }),
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new HttpError(r.status, d.error?.message || 'Cloud Translation ' + r.status);
@@ -55,7 +56,7 @@ async function googleCloud(texts, key, html) {
 
 const ENGINES = {
   free: () => googleFree,
-  cloud: (key) => (texts, html) => googleCloud(texts, key, html),
+  cloud: (key) => (texts, html, sl, tl) => googleCloud(texts, key, html, sl, tl),
 };
 
 // termMode: 'tecnico' = deja la jerga de informática en inglés (playbook, pipeline...); 'literal' = traduce todo.
@@ -88,15 +89,34 @@ function hashOf(s) {
 
 // Devuelve (texts[]) -> Promise<string[]> ya con el modo aplicado, y la "firma" del modo para la caché
 // (cambiar de modo o de "Mis términos" cambia la firma: nunca se sirve una traducción del modo anterior).
+// keeps[i] (opcional): frases que deben quedar en inglés en texts[i] (excepciones del sitio, en los dos modos).
 async function currentEngine() {
   const { apiKey, termMode, customTerms } = await getSettings();
   const engine = apiKey ? ENGINES.cloud(apiKey) : ENGINES.free();
-  if (termMode === 'literal') return { engine: (texts) => engine(texts, false), mode: 'L' };
   const G = self.PunchGlossary;
+  if (termMode === 'literal') {
+    return {
+      engine: async (texts, keeps) =>
+        keeps?.some(Boolean)
+          ? (await engine(texts.map((t, i) => G.protect(t, '', { builtin: false, keep: keeps[i] })), true)).map(G.unprotect)
+          : engine(texts, false),
+      mode: 'L',
+    };
+  }
   return {
-    engine: async (texts) => (await engine(texts.map((t) => G.protect(t, customTerms)), true)).map(G.unprotect),
+    engine: async (texts, keeps) =>
+      (await engine(texts.map((t, i) => G.protect(t, customTerms, { keep: keeps?.[i] })), true)).map(G.unprotect),
     mode: 'T' + hashOf(customTerms),
   };
+}
+
+// Para "Punch: dejar en inglés" sobre un pedazo de frase: retraduce el pedazo al inglés
+// y busca en el original las palabras que le corresponden.
+async function findOriginal(es, en) {
+  const { apiKey } = await getSettings();
+  const engine = apiKey ? ENGINES.cloud(apiKey) : ENGINES.free();
+  const [back] = await withSlot(() => withRetry(() => engine([es], false, 'es', 'en')));
+  return self.PunchGlossary.align(en, back || '');
 }
 
 // ---------- Límite de concurrencia y reintentos ----------
@@ -129,14 +149,15 @@ async function withRetry(fn) {
 }
 
 // ---------- Traducción ----------
-async function translateAll(texts) {
+async function translateAll(texts, keeps) {
   const out = new Array(texts.length);
   const pending = [];
   const waits = [];
   const { engine, mode } = await currentEngine();
-  const key = (t) => mode + '\u0000' + t; // la misma frase se traduce distinto en modo Técnico y Literal
+  // La misma frase se traduce distinto según el modo y las frases que se conservan en inglés.
+  const keyAt = (i) => mode + '\u0000' + (keeps?.[i]?.join('\u0002') || '') + '\u0000' + texts[i];
   texts.forEach((t, i) => {
-    const k = key(t);
+    const k = keyAt(i);
     if (cache.has(k)) out[i] = cache.get(k);
     else if (inflight.has(k)) waits.push(inflight.get(k).then((v) => (out[i] = v)));
     else pending.push(i);
@@ -144,16 +165,17 @@ async function translateAll(texts) {
 
   if (pending.length) {
     const src = pending.map((i) => texts[i]);
-    const p = withSlot(() => withRetry(() => engine(src)));
-    src.forEach((t, k) => inflight.set(key(t), p.then((r) => r[k], () => undefined)));
+    const srcKeeps = keeps && pending.map((i) => keeps[i]);
+    const p = withSlot(() => withRetry(() => engine(src, srcKeeps)));
+    pending.forEach((i, k) => inflight.set(keyAt(i), p.then((r) => r[k], () => undefined)));
     try {
       const res = await p;
       pending.forEach((i, k) => {
         out[i] = res[k];
-        if (res[k]) cacheSet(key(texts[i]), res[k]);
+        if (res[k]) cacheSet(keyAt(i), res[k]);
       });
     } finally {
-      src.forEach((t) => inflight.delete(key(t)));
+      pending.forEach((i) => inflight.delete(keyAt(i)));
     }
   }
   await Promise.all(waits);
@@ -279,6 +301,11 @@ const MAX_TEXT_LEN = 5000;
 const validTexts = (t) =>
   Array.isArray(t) && t.length <= MAX_TEXTS && t.every((x) => typeof x === 'string' && x.length <= MAX_TEXT_LEN);
 const validTabId = (id) => Number.isInteger(id) && id >= 0;
+const validKeeps = (k, n) =>
+  k === undefined ||
+  (Array.isArray(k) &&
+    k.length === n &&
+    k.every((x) => x === null || (Array.isArray(x) && x.length <= 20 && x.every((s) => typeof s === 'string' && s.length <= 300))));
 // Las órdenes que cambian estado o exportan datos sólo se aceptan desde el popup (páginas de la extensión),
 // nunca desde un content script: así una página comprometida no puede borrar/exportar el registro ni
 // encender la traducción en otras pestañas.
@@ -299,8 +326,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     switch (msg.type) {
       case 'translate':
-        if (!validTexts(msg.texts)) return { ok: false, error: 'pedido de traducción inválido' };
-        return translateAll(msg.texts);
+        if (!validTexts(msg.texts) || !validKeeps(msg.keeps, msg.texts.length)) {
+          return { ok: false, error: 'pedido de traducción inválido' };
+        }
+        return translateAll(msg.texts, msg.keeps);
+      case 'find-original':
+        if (typeof msg.es !== 'string' || typeof msg.en !== 'string' || msg.es.length > 500 || msg.en.length > MAX_TEXT_LEN) {
+          return { ok: false, error: 'pedido inválido' };
+        }
+        return { ok: true, phrase: await findOriginal(msg.es, msg.en) };
       case 'hello': {
         // Un frame nuevo pregunta si debe traducir (iframes del curso, navegación SPA, etc.)
         const tabId = sender.tab?.id;
@@ -349,6 +383,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ ok: false, error });
   });
   return true;
+});
+
+// ---------- Menú del clic derecho: "Punch: dejar en inglés" ----------
+// El frame donde está la selección hace el resto (content.js): busca el original y guarda la excepción del sitio.
+const MENU_KEEP = 'punch-keep-en';
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() =>
+    chrome.contextMenus.create({ id: MENU_KEEP, title: 'Punch: dejar en inglés', contexts: ['selection'] })
+  );
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== MENU_KEEP || tab?.id == null) return;
+  chrome.tabs.sendMessage(tab.id, { type: 'tr-es:pick' }, { frameId: info.frameId ?? 0 }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener(async (cmd, tab) => {

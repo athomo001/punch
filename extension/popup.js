@@ -69,6 +69,22 @@
   };
 
   key.onchange = () => chrome.storage.local.set({ apiKey: key.value.trim() });
+
+  // Excepciones de este sitio (seleccionar texto -> clic derecho -> "Punch: dejar en inglés").
+  const box = document.getElementById('rulesBox');
+  const showRules = async () => {
+    const { siteRules } = await chrome.storage.local.get({ siteRules: {} });
+    const n = (siteRules[host] || []).length;
+    box.hidden = !n;
+    document.getElementById('rulesCount').textContent = n === 1 ? '1 texto' : `${n} textos`;
+  };
+  await showRules();
+  document.getElementById('rulesClear').onclick = async () => {
+    const { siteRules } = await chrome.storage.local.get({ siteRules: {} });
+    delete siteRules[host];
+    await chrome.storage.local.set({ siteRules }); // las pestañas de este sitio se re-traducen solas
+    await showRules();
+  };
 })();
 
 // ---------- Subtítulos ----------

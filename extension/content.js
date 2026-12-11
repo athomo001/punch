@@ -87,6 +87,50 @@
     if (cache.size > CFG.maxCache) cache.delete(cache.keys().next().value);
   }
 
+  // ---------- Excepciones del sitio ("Punch: dejar en inglés", clic derecho) ----------
+  // Guardadas en storage.siteRules[host] = [{ t: texto original exacto, k: frase a conservar | null }].
+  //   k = null  -> ese texto queda entero en inglés (p. ej. el botón "Ignore outputs").
+  //   k = frase -> ese texto se traduce, pero esa frase queda en inglés. Sólo en ESE texto, no en otros.
+  const HOST = location.hostname || location.protocol;
+  const MAX_RULES = 500;
+  let rules = { whole: new Set(), phrase: new Map() };
+  let rulesLoaded = false; // start() espera a leerlas: si no, el primer pasaje traduciría las excepciones
+  function setRules(list) {
+    const whole = new Set();
+    const phrase = new Map();
+    for (const r of Array.isArray(list) ? list : []) {
+      if (!r || typeof r.t !== 'string') continue;
+      if (typeof r.k === 'string' && r.k) phrase.set(r.t, [...(phrase.get(r.t) || []), r.k]);
+      else whole.add(r.t);
+    }
+    rules = { whole, phrase };
+  }
+  const rulesReady = chrome.storage.local
+    .get({ siteRules: {} })
+    .then(({ siteRules }) => setRules(siteRules[HOST]))
+    .catch(() => {});
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'local' || !ch.siteRules) return;
+    const after = ch.siteRules.newValue?.[HOST] || [];
+    if (JSON.stringify(ch.siteRules.oldValue?.[HOST] || []) === JSON.stringify(after)) return;
+    setRules(after);
+    if (active) {
+      stop(); // vuelve al inglés y traduce de nuevo respetando las excepciones nuevas
+      start();
+    }
+  });
+
+  async function editRules(fn) {
+    const { siteRules } = await chrome.storage.local.get({ siteRules: {} });
+    const list = fn(Array.isArray(siteRules[HOST]) ? siteRules[HOST] : []).slice(-MAX_RULES);
+    if (list.length) siteRules[HOST] = list;
+    else delete siteRules[HOST];
+    await chrome.storage.local.set({ siteRules });
+  }
+  const sameRule = (a, b) => a.t === b.t && (a.k || null) === (b.k || null);
+  const addRules = (rs) => editRules((list) => [...list, ...rs.filter((r) => !list.some((x) => sameRule(x, r)))]);
+  const removeRules = (rs) => editRules((list) => list.filter((x) => !rs.some((r) => sameRule(x, r))));
+
   function fighting(node, cur) {
     if (st.original.get(node) !== cur || !st.applied.has(node)) return false;
     const n = (st.fights.get(node) || 0) + 1;
@@ -101,14 +145,14 @@
     const cur = node.nodeValue;
     if (!cur || st.applied.get(node) === cur) return; // es nuestra propia traducción
     const t = cur.trim();
-    if (!isProse(t)) return;
+    if (!isProse(t) || rules.whole.has(t)) return; // excepción del sitio: queda en inglés
     if (!ancestorsChecked) {
       const p = parentOf(node);
       if (p && insideSkipped(p)) return;
     }
     if (fighting(node, cur)) return;
     st.original.set(node, cur);
-    enqueue(t, { kind: 'text', node, raw: cur, gen });
+    enqueue(t, { kind: 'text', node, raw: cur, gen }, rules.phrase.get(t));
   }
 
   function handleAttrs(el) {
@@ -120,7 +164,7 @@
       if (!s) st.attr.set(el, (s = { orig: {}, applied: {} }));
       if (s.applied[a] === v) continue;
       const t = v.trim();
-      if (!isProse(t)) continue;
+      if (!isProse(t) || rules.whole.has(t)) continue;
       s.orig[a] = v;
       enqueue(t, { kind: 'attr', el, attr: a, raw: v, gen });
     }
@@ -215,14 +259,17 @@
 
   // ---------- Cola / Transporte ----------
 
-  function enqueue(text, target) {
-    if (cache.has(text)) {
+  // keep: frases que deben quedar en inglés en ESTE texto (excepciones del sitio); cambian la traducción,
+  // por eso forman parte de la clave de caché y de la cola.
+  function enqueue(text, target, keep = null) {
+    const key = keep ? text + '\u0001' + keep.join('\u0002') : text;
+    if (cache.has(key)) {
       D.count('cacheHits');
-      return apply(target, cache.get(text));
+      return apply(target, cache.get(key));
     }
-    let arr = queue.get(text);
-    if (!arr) queue.set(text, (arr = []));
-    arr.push(target);
+    let e = queue.get(key);
+    if (!e) queue.set(key, (e = { text, keep, targets: [] }));
+    e.targets.push(target);
     if (!timer) timer = setTimeout(flush, CFG.flushDelay);
   }
 
@@ -231,13 +278,13 @@
     let b = [];
     let chars = 0;
     for (const e of entries) {
-      if (b.length && (b.length >= CFG.batchItems || chars + e[0].length > CFG.batchChars)) {
+      if (b.length && (b.length >= CFG.batchItems || chars + e[1].text.length > CFG.batchChars)) {
         batches.push(b);
         b = [];
         chars = 0;
       }
       b.push(e);
-      chars += e[0].length;
+      chars += e[1].text.length;
     }
     if (b.length) batches.push(b);
     return batches;
@@ -253,14 +300,19 @@
         try {
           D.count('batches');
           D.count('requested', batch.length);
-          const res = await chrome.runtime.sendMessage({ type: 'translate', texts: batch.map((e) => e[0]) });
+          const keeps = batch.map(([, e]) => e.keep);
+          const res = await chrome.runtime.sendMessage({
+            type: 'translate',
+            texts: batch.map(([, e]) => e.text),
+            ...(keeps.some(Boolean) && { keeps }),
+          });
           if (!res?.ok) throw new Error(res?.error || 'sin respuesta');
-          batch.forEach(([text, targets], i) => {
+          batch.forEach(([key, e], i) => {
             const tr = res.translations[i];
             if (!tr) return;
             // Si mientras tanto se cambió de modo (restart), esta traducción es vieja: no se guarda.
-            if (gen === myGen) cacheSet(text, tr);
-            targets.forEach((t) => apply(t, tr));
+            if (gen === myGen) cacheSet(key, tr);
+            e.targets.forEach((t) => apply(t, tr));
           });
         } catch (e) {
           const msg = String(e?.message || e);
@@ -272,6 +324,89 @@
       }
     };
     await Promise.all(Array.from({ length: CFG.parallel }, worker));
+  }
+
+  // ---------- "Punch: dejar en inglés" (menú del clic derecho) ----------
+
+  // Aviso chico abajo a la derecha. Shadow DOM cerrado: la página no puede leerlo ni tocar sus estilos.
+  function toast(text, actions = []) {
+    document.getElementById('punch-toast')?.remove();
+    const host = document.createElement('div');
+    host.id = 'punch-toast';
+    host.setAttribute('data-punch-skip', ''); // que Punch no se traduzca a sí mismo
+    const root = host.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent = `
+      .box { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; max-width: 380px;
+        background: #202124; color: #fff; font: 14px/1.4 system-ui, sans-serif; padding: 12px 14px;
+        border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35); display: flex; gap: 10px; align-items: center; }
+      button { background: none; border: 0; color: #8ab4f8; font: 600 14px system-ui, sans-serif; cursor: pointer; padding: 4px; }`;
+    const box = document.createElement('div');
+    box.className = 'box';
+    const msg = document.createElement('span');
+    msg.textContent = text; // siempre como texto, nunca HTML
+    box.append(msg);
+    for (const [label, fn] of actions) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.addEventListener('click', (ev) => {
+        if (!ev.isTrusted) return; // sólo un clic real, no uno simulado por la página
+        host.remove();
+        fn();
+      });
+      box.append(b);
+    }
+    root.append(style, box);
+    (document.body || document.documentElement).append(host);
+    setTimeout(() => host.remove(), 9000);
+  }
+
+  const stripEnd = (s) => s.trim().replace(/[.,;:!?…]+$/, '').trim();
+
+  // Qué textos traducidos tocó la selección, y si los tomó enteros o sólo un pedazo.
+  function selectedTranslations() {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return [];
+    const range = sel.getRangeAt(0);
+    const root = range.commonAncestorContainer;
+    const nodes = [];
+    if (root.nodeType === Node.TEXT_NODE) nodes.push(root);
+    else {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (tw.nextNode()) if (range.intersectsNode(tw.currentNode)) nodes.push(tw.currentNode);
+    }
+    return nodes
+      .filter((n) => st.applied.get(n) === n.nodeValue && st.original.has(n))
+      .map((n) => {
+        const v = n.nodeValue;
+        const piece = v.slice(n === range.startContainer ? range.startOffset : 0, n === range.endContainer ? range.endOffset : v.length);
+        return { original: st.original.get(n).trim(), es: piece.trim(), whole: stripEnd(piece) === stripEnd(v) };
+      })
+      .filter((x) => x.es);
+  }
+
+  async function keepSelectionInEnglish() {
+    if (!active) return toast('Primero traducí la página con Punch (Alt+T).');
+    const picked = selectedTranslations();
+    if (!picked.length) return toast('Eso no lo tradujo Punch, o ya está en inglés.');
+
+    let newRules;
+    if (picked.every((p) => p.whole)) {
+      newRules = picked.map((p) => ({ t: p.original, k: null })); // textos enteros: vuelven tal cual
+    } else {
+      // Un pedazo de una frase: se busca qué palabras del inglés original le corresponden.
+      const p = picked.find((x) => !x.whole) || picked[0];
+      const res = await chrome.runtime.sendMessage({ type: 'find-original', es: p.es, en: p.original }).catch(() => null);
+      if (!res?.ok || !res.phrase) {
+        return toast('No encontré esas palabras en el inglés original.', [
+          ['Dejar toda la frase', () => addRules([{ t: p.original, k: null }])],
+        ]);
+      }
+      newRules = [{ t: p.original, k: res.phrase }];
+    }
+    await addRules(newRules);
+    const label = newRules.length === 1 ? `"${(newRules[0].k || newRules[0].t).slice(0, 60)}"` : `${newRules.length} textos`;
+    toast(`${label} queda en inglés en este sitio.`, [['Deshacer', () => removeRules(newRules)]]);
   }
 
   // ---------- Ciclo de vida ----------
@@ -288,6 +423,7 @@
 
   function start() {
     if (active) return;
+    if (!rulesLoaded) return void rulesReady.then(() => { rulesLoaded = true; start(); });
     active = true;
     gen++;
     observe(document);
@@ -327,6 +463,7 @@
       }
     }
     else if (msg.type === 'tr-es:audit') D.audit(true);
+    else if (msg.type === 'tr-es:pick') keepSelectionInEnglish().catch((e) => toast('No se pudo: ' + (e?.message || e)));
   });
 
   // Al cargar (o al aparecer un iframe nuevo), preguntamos si esta pestaña está en modo traducción.

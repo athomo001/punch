@@ -35,6 +35,10 @@
     <label><input type="radio" name="termMode" value="literal"> <span>Literal <small>Traduce todo al español, tal cual lo hace Google.</small></span></label>
   </fieldset>
   <label><input type="checkbox" id="auto"> Traducir siempre <b id="host"></b></label>
+  <p id="rulesBox" hidden style="margin:0 0 8px;font-size:12px;color:#555">
+    <span id="rulesCount"></span> que dejaste en inglés en este sitio (clic derecho → "Punch: dejar en inglés").
+    <button id="rulesClear" class="sec">Volver a traducir todo en este sitio</button>
+  </p>
   <label><input type="checkbox" id="subs"> Subtítulos en español en videos</label>
   <small style="display:block;margin:-6px 0 8px">¿Video sin subtítulos? Abrí <b>Punch Live</b> (carpeta <code>punch-live</code>): traduce el audio en vivo.</small>
   <small>Atajo: Alt+T</small>
@@ -51,7 +55,7 @@
   </details>
   <details>
     <summary>Mis términos <small id="termsCount"></small></summary>
-    <small>Se usan en modo Técnico. Una por línea:<br>
+    <small>Valen en todos los sitios, en modo Técnico. Una por línea:<br>
       <code>runbook</code> → queda en inglés<br>
       <code>deployment = despliegue</code> → siempre se traduce así</small>
     <textarea id="terms" rows="6" spellcheck="false" placeholder="runbook&#10;deployment = despliegue"></textarea>
