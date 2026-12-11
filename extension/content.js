@@ -31,7 +31,14 @@
   const HAS_WORD = /[A-Za-z]{2,}/;
   // URLs, emails, rutas, versiones, identificadores (sin espacios): no son prosa.
   const NOT_PROSE = /^(?:https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w-]+\.[\w.]+|[\w-]+(?:[./\\:][\w-]+)+)$/;
-  const isProse = (t) => t.length >= 2 && HAS_WORD.test(t) && !NOT_PROSE.test(t);
+  // Texto que es SÓLO código aunque no esté en <code> (p. ej. en negrita): comandos "!ad-get-user",
+  // parámetros name="John" attributes=displayname, variables ${incident.id} / {{ x }}, camelCase o snake_case
+  // sueltos. Traducido no sirve en ningún modo ("!ad-get-usuario", "nombre=..."), así que no se envía.
+  const ARG = String.raw`[A-Za-z_][\w.-]*=(?:"[^"]*"|'[^']*'|[^\s"']+)`;
+  const TOKEN = String.raw`(?:![A-Za-z][\w-]*|${ARG}|\$\{[^}]*\}|\{\{[^}]*\}\}|[a-z]+[A-Z]\w*|\w+_\w+)`;
+  const CODE_ONLY = new RegExp(String.raw`^${TOKEN}(?:\s+${TOKEN})*$`);
+  const isCode = (t) => t.length <= 300 && CODE_ONLY.test(t); // tope: la expresión es cara en textos largos
+  const isProse = (t) => t.length >= 2 && HAS_WORD.test(t) && !NOT_PROSE.test(t) && !isCode(t);
 
   const tagOf = (el) => (el.tagName || '').toUpperCase();
   const parentOf = (n) => n.parentElement || (n.parentNode instanceof ShadowRoot ? n.parentNode.host : null);

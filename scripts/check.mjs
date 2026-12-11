@@ -57,6 +57,9 @@ const cases = [
   ['Configure the trunk port on the switch.', ['trunk port', 'switch'], []],
   ['Teams that adopt zero trust.', ['zero trust'], ['Teams']],
   ['Use Elastic Beanstalk & GitHub Actions <now>.', ['Elastic Beanstalk', 'GitHub Actions'], []],
+  ['Run !ad-get-user with name="John Doe" attributes=displayname.', ['!ad-get-user', 'name="John Doe"', 'attributes=displayname'], []],
+  ['Use ${incident.id} or {{ user.name }} in the task.', ['${incident.id}', '{{ user.name }}'], []],
+  ['Hello! This is great.', [], ['! This']],
 ];
 const kept = (html) => [...html.matchAll(/<span translate="no">(.*?)<\/span>/g)].map((x) => x[1]);
 for (const [text, want, notWant] of cases) {

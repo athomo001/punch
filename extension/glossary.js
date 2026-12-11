@@ -77,6 +77,10 @@ self.PunchGlossary = (() => {
     /\b[a-z]+[A-Z][A-Za-z0-9]*\b/g, // camelCase: getUserName, iPhone
     /\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b/g, // snake_case, MAX_RETRIES
     /(?<![\w-])--?[a-z][\w-]*/g, // opciones de consola: --force, -v
+    /(?<![\w!])![A-Za-z][\w-]*/g, // comandos de XSOAR / bots: !ad-get-user
+    // parámetros clave=valor sin espacios: name="John", attributes=displayname (sin el punto final de la frase)
+    /(?<![\w.-])[A-Za-z_][\w.-]*=(?:"[^"]*"|'[^']*'|[^\s"',;()]*[^\s"',;().:!?])/g,
+    /\$\{[^}\n]*\}|\{\{[^}\n]*\}\}/g, // variables de plantilla: ${incident.id}, {{ user.name }}
     /(?<![\w/])(?:\/[\w.-]+){2,}\/?/g, // rutas: /etc/ssh/sshd_config
     /\b[\w-]+\.(?:js|ts|py|sh|ps1|json|ya?ml|xml|conf|cfg|ini|log|txt|csv|exe|dll|msi|zip|tar|gz|md|html|css|sql|env)\b/g,
   ];

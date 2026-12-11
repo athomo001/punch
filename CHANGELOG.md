@@ -6,6 +6,9 @@ Cada Release de GitHub trae además notas automáticas con todos los commits. Ac
 
 ## [Sin publicar]
 
+### Agregado
+- Comandos y parámetros fuera de bloques de código ya no se traducen, en ningún modo: `!ad-get-user`, `name="John" attributes=displayname`, variables `${incident.id}` y `{{ user.name }}`. Antes salían cosas como `!ad-get-usuario` o `nombre="John" atributos=nombre para mostrar`.
+
 ## [1.4.0] - 2026-12-11
 
 ### Agregado
