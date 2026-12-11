@@ -3,5 +3,6 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop # se prueba en develop; llega a main con el resto de los cambios
     schedule:
       interval: monthly

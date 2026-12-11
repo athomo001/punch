@@ -48,4 +48,4 @@ Conexiones de red: solo `translate.googleapis.com` (gratuito) o `translation.goo
 - Los parámetros del workflow se pasan como variables de entorno, nunca interpolados en los comandos.
 - Los secretos de firma de Firefox (`AMO_JWT_*`) solo se exponen en el paso que firma.
 - Cada Release publica solo la extensión (Chrome y Firefox) e incluye `SHA256SUMS.txt`. Los `.zip` son reproducibles: el mismo código genera los mismos bytes.
-- Dependabot mantiene al día las Actions. Pendiente recomendado: fijarlas por hash de commit (hoy usan etiquetas de versión `@v4`).
+- Dependabot mantiene al día las Actions. Pendiente recomendado: fijarlas por hash de commit (hoy usan etiquetas de versión, como `@v7`).
