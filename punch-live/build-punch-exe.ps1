@@ -10,6 +10,7 @@ param([string]$Out = (Join-Path $PSScriptRoot 'Punch.exe'))
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $out = [System.IO.Path]::GetFullPath($Out)
+New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null # p. ej. dist/ todavía no existe
 $ico = Join-Path $here '..\extension\icons\punch.ico'
 # La versión del .exe es la misma de la extensión (extension/manifest.json), así todo sale numerado igual.
 $version = (Get-Content (Join-Path $here '..\extension\manifest.json') -Raw | ConvertFrom-Json).version

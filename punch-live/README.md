@@ -12,7 +12,7 @@ Funciona así: Windows escucha el audio y lo pasa a texto en inglés (la funció
 
 ## Cómo abrirlo
 
-1. Entrá a esta carpeta y hacé doble clic en **`Punch Live.cmd`** (o en **`Punch.exe`**).
+1. Entrá a esta carpeta y hacé doble clic en **`Punch Live.cmd`** (o en **`Punch.exe`**, si lo compilaste: ver al final).
 2. Punch Live abre los Subtítulos en directo de Windows solo. **No hace falta apretar Win+Ctrl+L**: si lo apretás con los subtítulos ya abiertos, los cerrás.
 3. Poné el video. Cuando se empieza a hablar, aparece la traducción.
 
@@ -108,4 +108,4 @@ El texto en inglés de los subtítulos se manda a Google Translate para traducir
 
 ---
 
-*Para quien mantiene el programa:* `punch-live.ps1` es el programa. `Punch.exe` es solo un lanzador que lo lee al arrancar, así que los cambios en el `.ps1` se toman solos. Volvé a correr `build-punch-exe.ps1` únicamente si cambia el lanzador.
+*Para quien mantiene el programa:* `punch-live.ps1` es el programa. `Punch.exe` es un lanzador opcional que lo lee al arrancar: se compila con `powershell -ExecutionPolicy Bypass -File build-punch-exe.ps1` y solo hace falta repetirlo si cambia el lanzador.

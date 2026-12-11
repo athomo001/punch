@@ -50,7 +50,12 @@ Descargá los archivos desde la **[última versión](https://github.com/athomo00
 - Si el popup dice que falta permiso, tocá **Dar permiso**.
 
 ### Punch Live (Windows 11)
-Descargá `punch-live-vX.Y.Z.zip`, descomprimilo y abrí **`Punch.exe`** (o `Punch Live.cmd`). La guía completa está en **[punch-live/README.md](punch-live/README.md)**.
+Punch Live no viene en la Release: se usa directo desde el repo.
+1. Descargá el repo: botón verde **Code → Download ZIP**.
+2. Descomprimilo y entrá a la carpeta **`punch-live`**.
+3. Abrí **`Punch Live.cmd`**.
+
+La guía completa está en **[punch-live/README.md](punch-live/README.md)**.
 
 ## Uso rápido
 
@@ -75,7 +80,7 @@ Antes de usarlo, conviene saber qué **no** hace:
   - Solo funciona en Windows 11 22H2 o más nuevo.
   - Depende de Subtítulos en directo de Windows, así que la calidad depende de cómo se escuche el audio.
   - Va 1 o 2 segundos atrasado.
-  - El ejecutable no está firmado: Windows puede mostrar una advertencia de SmartScreen.
+  - Windows puede mostrar una advertencia la primera vez que abrís `Punch Live.cmd`, porque es un script descargado de internet.
 - **Firefox:** está menos probado que Chrome.
 
 ## Privacidad
@@ -104,20 +109,20 @@ Requiere **Node 22+**, sin dependencias:
 
 ```bash
 node scripts/check.mjs     # sintaxis, manifest y pruebas del glosario
-node scripts/build.mjs     # genera dist/: zips para Chrome, Firefox y Punch Live + SHA256SUMS.txt
+node scripts/build.mjs     # genera dist/: zips para Chrome y Firefox + SHA256SUMS.txt
 ```
 
-Para compilar `Punch.exe` (en Windows, con Windows PowerShell 5.1):
+`Punch.exe` es opcional: un lanzador para que Punch Live aparezca con su nombre y su ícono en el Administrador de tareas. Se compila en Windows, con Windows PowerShell 5.1:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1 -Out dist/Punch.exe
+powershell -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1
 ```
 
 ### Publicar una versión
 
 1. Anotá los cambios en [CHANGELOG.md](CHANGELOG.md), bajo **[Sin publicar]**.
 2. En GitHub: **Actions → Publicar versión → Run workflow**, y elegí `patch` (arreglos), `minor` (funciones nuevas) o `major` (cambios grandes).
-3. El workflow sube la versión, hace el tag, compila, empaqueta y crea la Release con los archivos y sus SHA-256.
+3. El workflow sube la versión, hace el tag, empaqueta y crea la Release con la extensión para **Chrome** y **Firefox** y sus SHA-256.
 
 Para que la versión de Firefox salga **firmada**, agregá los secretos `AMO_JWT_ISSUER` y `AMO_JWT_SECRET` del repo. Las claves se sacan en [addons.mozilla.org](https://addons.mozilla.org/developers/addon/api/key/).
 

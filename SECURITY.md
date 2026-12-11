@@ -35,7 +35,7 @@ Conexiones de red: solo `translate.googleapis.com` (gratuito) o `translation.goo
 | Riesgo | Mitigación |
 |---|---|
 | Ejecución de scripts | `Punch.exe` y `Punch Live.cmd` ejecutan **solo** `punch-live.ps1` de su misma carpeta, con la política `Bypass` limitada a ese proceso. Quien pueda modificar esa carpeta podría cambiar el script, como con cualquier programa portable: guardala en una carpeta tuya. |
-| Ejecutable sin firma | `Punch.exe` se compila desde el código fuente (`build-punch-exe.ps1`) en GitHub Actions. Verificá la descarga con `SHA256SUMS.txt`. Si preferís no usarlo, `Punch Live.cmd` hace lo mismo con PowerShell. |
+| Ejecutables | El repo no incluye binarios. `Punch.exe` es un lanzador opcional que cada uno compila desde el código (`build-punch-exe.ps1`). `Punch Live.cmd` hace lo mismo con PowerShell. |
 | Teclas simuladas | Solo si Windows no abre Subtítulos en directo, Punch simula una vez **Win+Ctrl+L**. No registra ni lee el teclado. |
 | Datos | Lee el texto de la ventana de Subtítulos en directo (UI Automation) y lo envía a Google Translate por HTTPS. El audio lo procesa Windows en el equipo. Las transcripciones solo se guardan si lo pedís desde el menú. |
 | Glosario | `glosario.txt` se lee como texto y cada término se escapa antes de usarse como expresión regular. |
@@ -45,5 +45,5 @@ Conexiones de red: solo `translate.googleapis.com` (gratuito) o `translation.goo
 - La CI y la publicación corren en GitHub Actions con permisos mínimos: `contents: read` en la CI, y `contents: write` solo en el workflow de publicación.
 - Los parámetros del workflow se pasan como variables de entorno, nunca interpolados en los comandos.
 - Los secretos de firma de Firefox (`AMO_JWT_*`) solo se exponen en el paso que firma.
-- Cada Release incluye `SHA256SUMS.txt`. Los `.zip` son reproducibles: el mismo código genera los mismos bytes.
+- Cada Release publica solo la extensión (Chrome y Firefox) e incluye `SHA256SUMS.txt`. Los `.zip` son reproducibles: el mismo código genera los mismos bytes.
 - Dependabot mantiene al día las Actions. Pendiente recomendado: fijarlas por hash de commit (hoy usan etiquetas de versión `@v4`).

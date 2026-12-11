@@ -13,7 +13,7 @@ Lo nuevo se anota bajo **[Sin publicar]**. Al publicar, el workflow lo pasa a la
 - **Mis términos**: palabras propias que no se traducen, o con la traducción que prefieras (`deployment = despliegue`), incluido el plural.
 - Versión para **Firefox** (140 o más nuevo) y botón para dar permiso de acceso a las páginas si Firefox no lo otorgó.
 - Punch Live: abre solo los Subtítulos en directo de Windows (no hace falta Win+Ctrl+L), efecto letra por letra, 3 renglones de lo ya traducido, frase en curso más grande, barra redimensionable con el mouse, opción "Reabrir los subtítulos de Windows".
-- Empaquetado automático (`scripts/build.mjs`), versionado (`scripts/version.mjs`) y publicación con GitHub Actions.
+- Empaquetado automático (`scripts/build.mjs`), versionado (`scripts/version.mjs`) y publicación con GitHub Actions: cada Release trae la extensión para Chrome y Firefox.
 
 ### Corregido
 - Al cambiar de modo, las pestañas (también las apagadas) y los subtítulos de video se vuelven a traducir sin mezclar traducciones viejas.

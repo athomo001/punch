@@ -1,11 +1,12 @@
 // Empaqueta Punch para publicar. Sin dependencias: sólo Node 22+.
 //
-//   node scripts/build.mjs
+//   node scripts/build.mjs          -> extensión para Chrome y Firefox (lo que publica la Release)
+//   node scripts/build.mjs --live   -> además, un .zip de Punch Live (uso local; no se publica)
 //
 // Genera en dist/:
 //   punch-chrome-vX.Y.Z.zip      extensión para Chrome / Edge / Brave (Manifest V3)
 //   punch-firefox-vX.Y.Z.zip     extensión para Firefox (manifest adaptado; también queda sin comprimir en dist/firefox/)
-//   punch-live-vX.Y.Z.zip        Punch Live para Windows (incluye Punch.exe si existe dist/Punch.exe)
+//   punch-live-vX.Y.Z.zip        sólo con --live (incluye Punch.exe si existe dist/Punch.exe)
 //   SHA256SUMS.txt               huellas para verificar las descargas
 //
 // La versión sale de extension/manifest.json (fuente única; se sube con scripts/version.mjs).
@@ -148,7 +149,8 @@ for (const { name, data } of ffEntries) {
   writeFileSync(dest, data);
 }
 
-const liveFiles = [
+const withLive = process.argv.includes('--live');
+const liveFiles = !withLive ? [] : [
   ['punch-live.ps1', join(LIVE, 'punch-live.ps1')],
   ['Punch Live.cmd', join(LIVE, 'Punch Live.cmd')],
   ['glosario.txt', join(LIVE, 'glosario.txt')],
@@ -156,13 +158,15 @@ const liveFiles = [
   ['icon48.png', join(EXT, 'icons', 'icon48.png')],
   ['LICENSE', join(ROOT, 'LICENSE')],
 ];
-const exe = join(DIST, 'Punch.exe');
-if (existsSync(exe)) liveFiles.push(['Punch.exe', exe]);
-else console.log('  (sin Punch.exe: se compila en Windows con punch-live/build-punch-exe.ps1 -Out dist/Punch.exe)');
-write(
-  `punch-live-v${version}.zip`,
-  zip(liveFiles.map(([name, full]) => ({ name: `punch-live/${name}`, data: readFileSync(full) })))
-);
+if (withLive) {
+  const exe = join(DIST, 'Punch.exe');
+  if (existsSync(exe)) liveFiles.push(['Punch.exe', exe]);
+  else console.log('  (sin Punch.exe: se compila en Windows con punch-live/build-punch-exe.ps1 -Out dist/Punch.exe)');
+  write(
+    `punch-live-v${version}.zip`,
+    zip(liveFiles.map(([name, full]) => ({ name: `punch-live/${name}`, data: readFileSync(full) })))
+  );
+}
 
 const sums = outputs
   .map((name) => `${createHash('sha256').update(readFileSync(join(DIST, name))).digest('hex')}  ${name}`)

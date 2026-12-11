@@ -1,4 +1,4 @@
-# Verifica cada push y pull request: sintaxis, glosario, scripts de PowerShell, empaquetado y validación de Firefox.
+# Verifica cada push y pull request: sintaxis, glosario, scripts de PowerShell (Punch Live), empaquetado y validación de Firefox.
 name: CI
 
 on:
@@ -13,11 +13,11 @@ jobs:
   check:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -34,10 +34,6 @@ jobs:
             foreach ($e in $errs) { Write-Host "::error file=punch-live/$($f.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
           }
           if ($bad) { exit 1 }
-
-      - name: Compilar Punch.exe
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1 -Out dist/Punch.exe
 
       - name: Empaquetar
         run: node scripts/build.mjs

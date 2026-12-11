@@ -2,7 +2,8 @@
 #
 # Opción A (recomendada): pestaña Actions -> "Publicar versión" -> Run workflow -> elegir patch/minor/major.
 #   El workflow sube la versión en extension/manifest.json, cierra la sección del CHANGELOG,
-#   hace commit + tag vX.Y.Z, empaqueta y crea la Release con los .zip.
+#   hace commit + tag vX.Y.Z, empaqueta y crea la Release con la extensión para Chrome y Firefox.
+#   (Punch Live no se publica en la Release: se descarga desde la carpeta punch-live del repo.)
 # Opción B: subir un tag a mano (git tag v1.5.0 && git push --tags) con la versión ya cambiada en el manifest.
 #
 # Firefox firmado (opcional): agregar los secretos AMO_JWT_ISSUER y AMO_JWT_SECRET
@@ -31,11 +32,11 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -65,10 +66,6 @@ jobs:
           VERSION=$(node scripts/version.mjs current)
           if [ "v$VERSION" != "$TAG" ]; then echo "::error::El tag $TAG no coincide con manifest.json ($VERSION)"; exit 1; fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Compilar Punch.exe
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File punch-live/build-punch-exe.ps1 -Out dist/Punch.exe
 
       - name: Empaquetar
         run: node scripts/build.mjs
