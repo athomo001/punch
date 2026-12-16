@@ -67,6 +67,7 @@ const DEFAULTS = {
   diagSamples: true,
   termMode: 'tecnico',
   customTerms: '',
+  suggestions: [],
 };
 // Se leen una vez y se guardan en memoria: translateAll corre en cada lote y no conviene ir al disco cada vez.
 let settingsPromise = null;
@@ -77,7 +78,9 @@ const getSettings = () =>
   }));
 const forgetSettings = () => (settingsPromise = null);
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && Object.keys(changes).some((k) => k in DEFAULTS)) forgetSettings();
+  if (area !== 'local') return;
+  if (Object.keys(changes).some((k) => k in DEFAULTS)) forgetSettings();
+  if (changes.suggestions || changes.customTerms || changes.termMode) cache.clear();
 });
 
 // Huella corta de "Mis términos" para la clave de caché (no hace falta que sea criptográfica).
@@ -87,26 +90,62 @@ function hashOf(s) {
   return h.toString(36);
 }
 
-// Devuelve (texts[]) -> Promise<string[]> ya con el modo aplicado, y la "firma" del modo para la caché
-// (cambiar de modo o de "Mis términos" cambia la firma: nunca se sirve una traducción del modo anterior).
+// Devuelve (texts[]) -> Promise<string[]> ya con el modo y sugerencias aplicados, y la "firma" para la caché
+// (cambiar de modo, "Mis términos" o sugerencias cambia la firma: nunca se sirve una traducción vieja).
 // keeps[i] (opcional): frases que deben quedar en inglés en texts[i] (excepciones del sitio, en los dos modos).
-async function currentEngine() {
-  const { apiKey, termMode, customTerms } = await getSettings();
-  const engine = apiKey ? ENGINES.cloud(apiKey) : ENGINES.free();
+async function currentEngine(host = '') {
+  const { apiKey, termMode, customTerms, suggestions } = await getSettings();
+  const rawEngine = apiKey ? ENGINES.cloud(apiKey) : ENGINES.free();
   const G = self.PunchGlossary;
-  if (termMode === 'literal') {
-    return {
-      engine: async (texts, keeps) =>
-        keeps?.some(Boolean)
-          ? (await engine(texts.map((t, i) => G.protect(t, '', { builtin: false, keep: keeps[i] })), true)).map(G.unprotect)
-          : engine(texts, false),
-      mode: 'L',
-    };
-  }
+  const activeSugs = (Array.isArray(suggestions) ? suggestions : []).filter(
+    (s) => s && s.enabled !== false && (!s.host || s.host === host)
+  );
+  const sug = G.compileSuggestions(activeSugs);
+  const sugSig = activeSugs.length ? ':S' + hashOf(JSON.stringify(activeSugs)) : '';
+  const isTecnico = termMode !== 'literal';
+  const mode = (isTecnico ? 'T' + hashOf(customTerms) : 'L') + sugSig;
+
   return {
-    engine: async (texts, keeps) =>
-      (await engine(texts.map((t, i) => G.protect(t, customTerms, { keep: keeps?.[i] })), true)).map(G.unprotect),
-    mode: 'T' + hashOf(customTerms),
+    mode,
+    engine: async (texts, keeps) => {
+      const out = new Array(texts.length);
+      const todo = [];
+      texts.forEach((t, i) => {
+        if (!keeps?.[i]?.length) {
+          const hit = G.matchWhole(t, sug);
+          if (hit) {
+            out[i] = hit.text;
+            return;
+          }
+        }
+        todo.push(i);
+      });
+      if (!todo.length) return out;
+
+      const todoTexts = todo.map((i) => texts[i]);
+      const needsHtml = isTecnico || !!sug.phrase.re || todo.some((i) => keeps?.[i]?.length);
+      const matchedList = todo.map(() => new Set());
+      const translated = needsHtml
+        ? (
+            await rawEngine(
+              todoTexts.map((t, k) =>
+                G.protect(t, isTecnico ? customTerms : '', {
+                  builtin: isTecnico,
+                  keep: keeps?.[todo[k]],
+                  suggestions: sug,
+                  matchedIds: matchedList[k],
+                })
+              ),
+              true
+            )
+          ).map(G.unprotect)
+        : await rawEngine(todoTexts, false);
+
+      todo.forEach((origIdx, k) => {
+        out[origIdx] = G.applySpanishFixes(translated[k], sug, matchedList[k]);
+      });
+      return out;
+    },
   };
 }
 
@@ -149,11 +188,11 @@ async function withRetry(fn) {
 }
 
 // ---------- Traducción ----------
-async function translateAll(texts, keeps) {
+async function translateAll(texts, keeps, host = '') {
   const out = new Array(texts.length);
   const pending = [];
   const waits = [];
-  const { engine, mode } = await currentEngine();
+  const { engine, mode } = await currentEngine(host);
   // La misma frase se traduce distinto según el modo y las frases que se conservan en inglés.
   const keyAt = (i) => mode + '\u0000' + (keeps?.[i]?.join('\u0002') || '') + '\u0000' + texts[i];
   texts.forEach((t, i) => {
@@ -205,7 +244,7 @@ async function diagConfig() {
 
 const injectAll = (tabId) =>
   chrome.scripting
-    .executeScript({ target: { tabId, allFrames: true }, files: ['diag.js', 'subs.js', 'content.js'] })
+    .executeScript({ target: { tabId, allFrames: true }, files: ['diag.js', 'subs.js', 'suggest.js', 'tts.js', 'content.js'] })
     .catch(() => {}); // chrome://, Web Store, etc. Los scripts evitan la doble carga.
 
 async function setActive(tabId, on) {
@@ -309,8 +348,36 @@ const validKeeps = (k, n) =>
 // Las órdenes que cambian estado o exportan datos sólo se aceptan desde el popup (páginas de la extensión),
 // nunca desde un content script: así una página comprometida no puede borrar/exportar el registro ni
 // encender la traducción en otras pestañas.
-const POPUP_ONLY = new Set(['set', 'flag', 'diag-export', 'diag-clear', 'terms-changed']);
+const POPUP_ONLY = new Set(['set', 'flag', 'diag-export', 'diag-clear', 'terms-changed', 'suggestions-changed', 'tts-start', 'tts-stop']);
 const fromExtensionPage = (sender) => !sender.tab && (sender.url || '').startsWith(chrome.runtime.getURL(''));
+
+// Coordina lectura en voz alta entre frames de una misma pestaña (tabId -> frameId activo).
+const activeTtsFrame = new Map();
+
+async function stopOtherTts(tabId, keepFrameId = null) {
+  const prev = activeTtsFrame.get(tabId);
+  if (prev == null || prev === keepFrameId) return;
+  activeTtsFrame.delete(tabId);
+  await chrome.tabs.sendMessage(tabId, { type: 'tts:cmd', action: 'stop' }, { frameId: prev }).catch(() => {});
+}
+
+async function startTtsFromSelectionOrPage(tabId) {
+  await injectAll(tabId);
+  let targetFrame = 0;
+  try {
+    const res = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => {
+        const s = getSelection();
+        return !!s && !s.isCollapsed && s.toString().trim().length > 0;
+      },
+    });
+    const hit = res?.find((r) => r.result);
+    if (hit && Number.isInteger(hit.frameId)) targetFrame = hit.frameId;
+  } catch {}
+  await stopOtherTts(tabId, targetFrame);
+  await chrome.tabs.sendMessage(tabId, { type: 'tts:start-auto' }, { frameId: targetFrame }).catch(() => {});
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // Sólo aceptamos mensajes de la propia extensión (content scripts y popup).
@@ -319,7 +386,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ ok: false, error: 'no permitido' });
     return;
   }
-  if ((msg.type === 'set' || msg.type === 'flag') && !validTabId(msg.tabId)) {
+  if ((msg.type === 'set' || msg.type === 'flag' || msg.type === 'tts-start' || msg.type === 'tts-stop') && !validTabId(msg.tabId)) {
     sendResponse({ ok: false, error: 'pestaña inválida' });
     return;
   }
@@ -329,7 +396,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!validTexts(msg.texts) || !validKeeps(msg.keeps, msg.texts.length)) {
           return { ok: false, error: 'pedido de traducción inválido' };
         }
-        return translateAll(msg.texts, msg.keeps);
+        return translateAll(msg.texts, msg.keeps, hostOf(sender.tab?.url));
       case 'find-original':
         if (typeof msg.es !== 'string' || typeof msg.en !== 'string' || msg.es.length > 500 || msg.en.length > MAX_TEXT_LEN) {
           return { ok: false, error: 'pedido inválido' };
@@ -359,13 +426,42 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await injectAll(msg.tabId);
         await chrome.tabs.sendMessage(msg.tabId, { type: 'tr-es:audit', diag: await diagConfig() }).catch(() => {});
         return { ok: true };
-      case 'terms-changed': {
-        // Cambió el modo o "Mis términos". Se avisa a TODAS las pestañas: las que traducen se re-traducen,
-        // las demás vacían su caché para no mostrar traducciones del modo anterior al volver a encenderse.
+      case 'suggestions-sync':
+        forgetSettings();
+        cache.clear();
+        return { ok: true };
+      case 'terms-changed':
+      case 'suggestions-changed': {
+        // Cambió el modo, "Mis términos" o sugerencias. Se avisa a TODAS las pestañas.
         forgetSettings(); // el storage.onChanged puede llegar después que este mensaje
         cache.clear();
         const tabs = await chrome.tabs.query({});
         await Promise.all(tabs.map((t) => chrome.tabs.sendMessage(t.id, { type: 'tr-es:restart' }).catch(() => {})));
+        return { ok: true };
+      }
+      case 'tts-start':
+        await startTtsFromSelectionOrPage(msg.tabId);
+        return { ok: true };
+      case 'tts-stop':
+        await stopOtherTts(msg.tabId, null);
+        await chrome.tabs.sendMessage(msg.tabId, { type: 'tts:cmd', action: 'stop' }, { frameId: 0 }).catch(() => {});
+        return { ok: true };
+      case 'tts:state': {
+        const tabId = sender.tab?.id;
+        const frameId = sender.frameId ?? 0;
+        if (tabId == null) return { ok: true };
+        if (msg.state?.active) activeTtsFrame.set(tabId, frameId);
+        else if (activeTtsFrame.get(tabId) === frameId) activeTtsFrame.delete(tabId);
+        if (frameId !== 0) {
+          await chrome.tabs.sendMessage(tabId, { type: 'tts:ui', state: msg.state }, { frameId: 0 }).catch(() => {});
+        }
+        return { ok: true };
+      }
+      case 'tts:command': {
+        const tabId = sender.tab?.id;
+        if (tabId == null || !msg.cmd || typeof msg.cmd.action !== 'string') return { ok: false };
+        const target = activeTtsFrame.get(tabId) ?? 0;
+        await chrome.tabs.sendMessage(tabId, { type: 'tts:cmd', ...msg.cmd }, { frameId: target }).catch(() => {});
         return { ok: true };
       }
       case 'diag-export':
@@ -385,23 +481,44 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
-// ---------- Menú del clic derecho: "Punch: dejar en inglés" ----------
-// El frame donde está la selección hace el resto (content.js): busca el original y guarda la excepción del sitio.
+// ---------- Menú del clic derecho ----------
+const MENU_TTS = 'punch-tts-from';
+const MENU_SUGGEST = 'punch-suggest';
 const MENU_KEEP = 'punch-keep-en';
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.removeAll(() =>
-    chrome.contextMenus.create({ id: MENU_KEEP, title: 'Punch: dejar en inglés', contexts: ['selection'] })
-  );
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: MENU_TTS, title: 'Punch: leer desde aquí', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: MENU_SUGGEST, title: 'Punch: sugerir traducción', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: MENU_KEEP, title: 'Punch: dejar en inglés', contexts: ['selection'] });
+  });
 });
-chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== MENU_KEEP || tab?.id == null) return;
-  chrome.tabs.sendMessage(tab.id, { type: 'tr-es:pick' }, { frameId: info.frameId ?? 0 }).catch(() => {});
-});
-
-chrome.commands.onCommand.addListener(async (cmd, tab) => {
-  if (cmd === 'toggle-translate' && tab?.id != null) {
-    await setActive(tab.id, !(await isTabActive(tab.id)));
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (tab?.id == null) return;
+  const frameId = info.frameId ?? 0;
+  if (info.menuItemId === MENU_KEEP) {
+    chrome.tabs.sendMessage(tab.id, { type: 'tr-es:pick' }, { frameId }).catch(() => {});
+  } else if (info.menuItemId === MENU_SUGGEST) {
+    chrome.tabs.sendMessage(tab.id, { type: 'tr-es:suggest' }, { frameId }).catch(() => {});
+  } else if (info.menuItemId === MENU_TTS) {
+    await stopOtherTts(tab.id, frameId);
+    chrome.tabs.sendMessage(tab.id, { type: 'tts:start-selection' }, { frameId }).catch(() => {});
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(tabKey(tabId)));
+chrome.commands.onCommand.addListener(async (cmd, tab) => {
+  if (tab?.id == null) return;
+  if (cmd === 'toggle-translate') {
+    await setActive(tab.id, !(await isTabActive(tab.id)));
+  } else if (cmd === 'toggle-tts') {
+    if (activeTtsFrame.has(tab.id)) {
+      await stopOtherTts(tab.id, null);
+    } else {
+      await startTtsFromSelectionOrPage(tab.id);
+    }
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  activeTtsFrame.delete(tabId);
+  chrome.storage.session.remove(tabKey(tabId));
+});

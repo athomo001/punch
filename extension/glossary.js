@@ -144,13 +144,13 @@ self.PunchGlossary = (() => {
     return es + 'es';
   }
 
-  function customOut(word, c) {
+  function customOut(word, c, fallbackSing = false) {
     const w = norm(word);
     let es = c.map.get(w);
     if (es == null) {
       // Coincidió en plural ("pipelines") con la regla en singular ("pipeline = canalización").
       const sing = c.map.get(w.replace(/es$/, '')) ?? c.map.get(w.replace(/s$/, ''));
-      es = sing == null ? null : pluralEs(sing);
+      es = sing == null ? null : pluralEs(sing) ?? (fallbackSing ? sing : null);
     }
     if (es == null) return word; // regla sin traducción ("runbook") o plural que no se adivina
     if (/^[A-Z]/.test(word)) es = es[0].toUpperCase() + es.slice(1);
@@ -176,10 +176,20 @@ self.PunchGlossary = (() => {
   // Devuelve el texto en HTML con los términos técnicos marcados para que Google no los toque.
   //   opts.builtin = false -> sin el glosario incorporado (modo Literal)
   //   opts.keep = [frases] -> además, estas frases exactas quedan en inglés (excepciones del sitio)
+  //   opts.suggestions = compileSuggestions(...) -> sugerencias aprendidas del usuario (prioridad máxima)
   function protect(text, customText, opts = {}) {
     const c = parseCustom(customText);
     const found = [];
     if (opts.keep?.length) findAll(build(opts.keep, 'gi', false), text, 0, found);
+    if (opts.suggestions?.phrase?.re) {
+      const p = opts.suggestions.phrase;
+      findAll(p.re, text, 0, found, (w) => {
+        const nw = norm(w);
+        const id = p.ids.get(nw) ?? p.ids.get(nw.replace(/es$/, '')) ?? p.ids.get(nw.replace(/s$/, ''));
+        if (id && opts.matchedIds) opts.matchedIds.add(id);
+        return customOut(w, p, true);
+      });
+    }
     findAll(c.re, text, 0, found, (w) => customOut(w, c)); // lo tuyo manda
     if (opts.builtin !== false) {
       findAll(namesRe, text, 1, found);
@@ -272,5 +282,149 @@ self.PunchGlossary = (() => {
     return best && bestScore >= 0.6 ? sentence.slice(best[0].s, best.at(-1).e) : null;
   }
 
-  return { protect, unprotect, align, TERMS, NAMES };
+  // ---------- Sugerencias de traducción (reglas aprendidas para situaciones parecidas) ----------
+  const VAR_SRC = String.raw`[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/\S+|"[^"]*"|'[^']*'|\$\{[^}]+\}|\{\{[^}]+\}\}|#?\d+(?:[.,:/-]\d+)*`;
+  const VAR_RE = new RegExp(VAR_SRC, 'g');
+  const normSentence = (s) => String(s || '').trim().replace(/[\s-]+/g, ' ').replace(/[.,;:!?…]+$/, '').trim().toLowerCase();
+  const endPunct = (s) => (String(s || '').trim().match(/([.,;:!?…]+)$/) || ['', ''])[1];
+  const sugSrc = (t, plural) => (/^\w/.test(t) ? '(?<![\\w])' : '') + termSrc(t, plural) + (/\w$/.test(t) ? '(?![\\w])' : '');
+  const buildSugRe = (list) =>
+    list.length
+      ? new RegExp('(?:' + [...list].sort((a, b) => b.length - a.length).map((t) => sugSrc(t, true)).join('|') + ')', 'gi')
+      : null;
+
+  function buildTemplate(en, es) {
+    const trimmed = en.trim();
+    const punct = endPunct(trimmed);
+    const core = punct ? trimmed.slice(0, -punct.length).trimEnd() : trimmed;
+    const vars = [...core.matchAll(VAR_RE)];
+    if (!vars.length) return null;
+    let src = '^';
+    let pos = 0;
+    for (const v of vars) {
+      src += escRe(core.slice(pos, v.index)).replace(/[\s-]+/g, '[\\s-]+');
+      src += '(' + VAR_SRC + ')';
+      pos = v.index + v[0].length;
+    }
+    src += escRe(core.slice(pos)).replace(/[\s-]+/g, '[\\s-]+') + '([.,;:!?…]*)$';
+    // Mapea dónde aparece cada variable original dentro de la traducción sugerida.
+    const parts = [];
+    let esPos = 0;
+    const esTrim = es.trim();
+    vars.forEach((v, idx) => {
+      const foundAt = esTrim.indexOf(v[0], esPos);
+      if (foundAt >= 0) {
+        if (foundAt > esPos) parts.push(esTrim.slice(esPos, foundAt));
+        parts.push(idx);
+        esPos = foundAt + v[0].length;
+      }
+    });
+    if (esPos < esTrim.length) parts.push(esTrim.slice(esPos));
+    return { re: new RegExp(src, 'i'), parts };
+  }
+
+  let sugCacheKey = null;
+  let sugCompiled = null;
+
+  function compileSuggestions(list) {
+    const arr = Array.isArray(list) ? list.filter((s) => s && s.enabled !== false && s.en?.trim() && s.es?.trim()) : [];
+    const key = JSON.stringify(arr);
+    if (key === sugCacheKey && sugCompiled) return sugCompiled;
+    sugCacheKey = key;
+
+    const whole = [];
+    const phraseKeep = [];
+    const phraseMap = new Map();
+    const phraseIds = new Map();
+    const spanish = [];
+    const spanishMap = new Map();
+
+    for (const s of arr) {
+      const mode = s.mode || 'phrase';
+      const en = s.en.trim();
+      const es = s.es.trim();
+      const id = s.id || en;
+      const nEn = normSentence(en);
+
+      const tpl = mode === 'similar' ? buildTemplate(en, es) : null;
+      whole.push({ id, en, es, mode, normEn: nEn, tpl });
+
+      // Las sugerencias 'phrase' (y las 'similar' sin variables) también aplican dentro de frases más largas.
+      if (mode === 'phrase' || (mode === 'similar' && !tpl)) {
+        const k = norm(en);
+        phraseKeep.push(en);
+        phraseMap.set(k, es);
+        phraseIds.set(k, id);
+      }
+
+      if (s.fixSpanish && s.badEs?.trim() && norm(s.badEs.trim()) !== norm(es)) {
+        const bad = s.badEs.trim();
+        const k = norm(bad);
+        spanish.push(bad);
+        spanishMap.set(k, { id, badEs: bad, es });
+      }
+    }
+
+    const spanishRe = spanish.length
+      ? new RegExp(
+          '(?<![\\p{L}\\p{N}_])(?:' +
+            [...new Set(spanish)].sort((a, b) => b.length - a.length).map((t) => escRe(t).replace(/[ -]/g, '[\\s-]+')).join('|') +
+            ')(?![\\p{L}\\p{N}_])',
+          'giu'
+        )
+      : null;
+
+    sugCompiled = {
+      whole,
+      phrase: { re: buildSugRe(phraseKeep), map: phraseMap, ids: phraseIds },
+      spanishRe,
+      spanishMap,
+    };
+    return sugCompiled;
+  }
+
+  // Devuelve { text, id } si el texto completo coincide con una sugerencia directa o plantilla similar.
+  function matchWhole(text, compiled) {
+    if (!compiled?.whole?.length || !text) return null;
+    const trimmed = text.trim();
+    const nText = normSentence(trimmed);
+    const punct = endPunct(trimmed);
+    for (const r of compiled.whole) {
+      if (r.tpl) {
+        const m = r.tpl.re.exec(trimmed);
+        if (m) {
+          let out = r.tpl.parts.map((p) => (typeof p === 'number' ? m[p + 1] : p)).join('');
+          if (m[m.length - 1] && !endPunct(out)) out += m[m.length - 1];
+          return { text: out, id: r.id };
+        }
+      }
+      if (nText && nText === r.normEn) {
+        let out = r.es;
+        if (/^[A-Z]/.test(trimmed) && /^[a-záéíóúüñ]/i.test(out)) out = out[0].toUpperCase() + out.slice(1);
+        if (punct && !endPunct(out)) out += punct;
+        return { text: out, id: r.id };
+      }
+    }
+    return null;
+  }
+
+  function applySpanishFixes(esText, compiled, skipIds) {
+    if (!compiled?.spanishRe || !esText) return esText;
+    compiled.spanishRe.lastIndex = 0;
+    return esText.replace(compiled.spanishRe, (m, offset) => {
+      const rule = compiled.spanishMap.get(norm(m));
+      if (!rule || skipIds?.has(rule.id)) return m;
+      // Evita doble reemplazo si la frase encontrada ya forma parte de rule.es ("flujo" dentro de "flujo de trabajo").
+      const idx = rule.es.toLowerCase().indexOf(m.toLowerCase());
+      if (idx >= 0) {
+        const start = offset - idx;
+        if (start >= 0 && esText.slice(start, start + rule.es.length).toLowerCase() === rule.es.toLowerCase()) return m;
+      }
+      let out = rule.es;
+      if (/^\p{Lu}/u.test(m) && /^\p{Ll}/u.test(out)) out = out[0].toUpperCase() + out.slice(1);
+      return out;
+    });
+  }
+
+  return { protect, unprotect, align, compileSuggestions, matchWhole, applySpanishFixes, TERMS, NAMES };
 })();

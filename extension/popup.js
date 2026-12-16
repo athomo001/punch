@@ -13,6 +13,8 @@
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const btn = document.getElementById('toggle');
+  const ttsStart = document.getElementById('ttsStart');
+  const ttsStop = document.getElementById('ttsStop');
   const auto = document.getElementById('auto');
   const key = document.getElementById('key');
   const err = document.getElementById('error');
@@ -23,14 +25,23 @@
 
   const restricted = !/^(https?|file):/.test(tab.url || '');
   await setupDiagnostics(tab, restricted);
+  await setupSuggestions();
 
   // Chrome no deja tocar chrome://, la Web Store, etc.
   if (restricted) {
     btn.disabled = true;
+    ttsStart.disabled = true;
+    ttsStop.disabled = true;
     auto.disabled = true;
     btn.textContent = 'Esta página no se puede traducir';
     return;
   }
+
+  ttsStart.onclick = async () => {
+    await chrome.runtime.sendMessage({ type: 'tts-start', tabId: tab.id }).catch(() => {});
+    window.close();
+  };
+  ttsStop.onclick = () => chrome.runtime.sendMessage({ type: 'tts-stop', tabId: tab.id }).catch(() => {});
 
   const k = 'tab:' + tab.id;
   const session = await chrome.storage.session.get([k, 'lastError']);
@@ -180,4 +191,92 @@ async function setupDiagnostics(tab, restricted) {
     await refreshCount();
     msg('Registro borrado.');
   };
+}
+
+// ---------- Sugerencias de traducción ----------
+async function setupSuggestions() {
+  const $ = (id) => document.getElementById(id);
+  const modeLabel = { phrase: 'frase', similar: 'parecida', exact: 'exacta' };
+
+  const notifyChanged = () => chrome.runtime.sendMessage({ type: 'suggestions-changed' }).catch(() => {});
+
+  const render = async () => {
+    const { suggestions } = await chrome.storage.local.get({ suggestions: [] });
+    const list = Array.isArray(suggestions) ? suggestions : [];
+    $('sugCount').textContent = list.length ? `(${list.length})` : '';
+    $('sugClear').hidden = !list.length;
+    const box = $('sugList');
+    box.textContent = '';
+
+    for (const s of [...list].reverse()) {
+      const row = document.createElement('div');
+      row.className = 'sug-item';
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = s.enabled !== false;
+      chk.onchange = async () => {
+        const cur = (await chrome.storage.local.get({ suggestions: [] })).suggestions || [];
+        const next = cur.map((x) => (x.id === s.id ? { ...x, enabled: chk.checked } : x));
+        await chrome.storage.local.set({ suggestions: next });
+        notifyChanged();
+      };
+
+      const lbl = document.createElement('label');
+      const main = document.createElement('span');
+      main.textContent = `${s.en} → ${s.es}`;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const tags = [modeLabel[s.mode || 'phrase'] || 'frase', s.host ? s.host : 'todas las webs'];
+      if (s.fixSpanish) tags.push('+ES');
+      meta.textContent = tags.join(' · ');
+      lbl.append(main, meta);
+
+      const del = document.createElement('button');
+      del.className = 'sug-del';
+      del.textContent = '✕';
+      del.title = 'Eliminar sugerencia';
+      del.onclick = async () => {
+        const cur = (await chrome.storage.local.get({ suggestions: [] })).suggestions || [];
+        await chrome.storage.local.set({ suggestions: cur.filter((x) => x.id !== s.id) });
+        await render();
+        notifyChanged();
+      };
+
+      row.append(chk, lbl, del);
+      box.append(row);
+    }
+  };
+
+  $('sugAdd').onclick = async () => {
+    const en = $('sugEn').value.trim();
+    const es = $('sugEs').value.trim();
+    if (!en || !es) return;
+    const { suggestions } = await chrome.storage.local.get({ suggestions: [] });
+    const list = Array.isArray(suggestions) ? [...suggestions] : [];
+    list.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      en,
+      badEs: '',
+      es,
+      mode: $('sugMode').value,
+      host: null,
+      fixSpanish: false,
+      enabled: true,
+      createdAt: Date.now(),
+    });
+    await chrome.storage.local.set({ suggestions: list.slice(-1000) });
+    $('sugEn').value = '';
+    $('sugEs').value = '';
+    await render();
+    notifyChanged();
+  };
+
+  $('sugClear').onclick = async () => {
+    await chrome.storage.local.set({ suggestions: [] });
+    await render();
+    notifyChanged();
+  };
+
+  await render();
 }

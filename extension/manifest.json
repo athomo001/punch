@@ -22,7 +22,7 @@
     },
     {
       "matches": ["<all_urls>"],
-      "js": ["diag.js", "subs.js", "content.js"],
+      "js": ["diag.js", "subs.js", "suggest.js", "tts.js", "content.js"],
       "run_at": "document_idle",
       "all_frames": true,
       "match_about_blank": true,
@@ -38,6 +38,10 @@
     "toggle-translate": {
       "suggested_key": { "default": "Alt+T" },
       "description": "Traducir / restaurar la pestaña"
+    },
+    "toggle-tts": {
+      "suggested_key": { "default": "Alt+L" },
+      "description": "Leer en voz desde la selección / detener lectura"
     }
   }
 }

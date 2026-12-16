@@ -23,9 +23,10 @@
   // Diagnóstico (diag.js). Si no está cargado, un objeto mudo: la traducción funciona igual.
   const noop = () => {};
   const D = self.PunchDiag || { init: noop, setConfig: noop, count: noop, error: noop, fight: noop, scheduleAudit: noop, audit: noop };
-  // Subtítulos de video (subs.js), mismo criterio.
+  // Subtítulos de video (subs.js) y lector en voz (tts.js), mismo criterio.
   const S = self.PunchSubs || { start: noop, stop: noop, reset: noop, onError: noop };
   S.onError((m) => D.error('subtítulos: ' + m));
+  const T = self.PunchTTS || { init: noop, start: () => false, stop: noop, cmd: noop, updateUI: noop };
 
   // ---------- Filtros ----------
   const HAS_WORD = /[A-Za-z]{2,}/;
@@ -109,8 +110,19 @@
     .get({ siteRules: {} })
     .then(({ siteRules }) => setRules(siteRules[HOST]))
     .catch(() => {});
-  chrome.storage.onChanged.addListener((ch, area) => {
-    if (area !== 'local' || !ch.siteRules) return;
+  chrome.storage.onChanged.addListener(async (ch, area) => {
+    if (area !== 'local') return;
+    if (ch.suggestions) {
+      cache.clear();
+      if (active) {
+        await chrome.runtime.sendMessage({ type: 'suggestions-sync' }).catch(() => {});
+        stop();
+        S.reset();
+        start();
+      }
+      return;
+    }
+    if (!ch.siteRules) return;
     const after = ch.siteRules.newValue?.[HOST] || [];
     if (JSON.stringify(ch.siteRules.oldValue?.[HOST] || []) === JSON.stringify(after)) return;
     setRules(after);
@@ -335,9 +347,10 @@
     host.id = 'punch-toast';
     host.setAttribute('data-punch-skip', ''); // que Punch no se traduzca a sí mismo
     const root = host.attachShadow({ mode: 'closed' });
+    const bottom = document.getElementById('punch-tts-bar') ? '106px' : '20px';
     const style = document.createElement('style');
     style.textContent = `
-      .box { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; max-width: 380px;
+      .box { position: fixed; right: 20px; bottom: ${bottom}; z-index: 2147483647; max-width: 380px;
         background: #202124; color: #fff; font: 14px/1.4 system-ui, sans-serif; padding: 12px 14px;
         border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35); display: flex; gap: 10px; align-items: center; }
       button { background: none; border: 0; color: #8ab4f8; font: 600 14px system-ui, sans-serif; cursor: pointer; padding: 4px; }`;
@@ -409,6 +422,14 @@
     toast(`${label} queda en inglés en este sitio.`, [['Deshacer', () => removeRules(newRules)]]);
   }
 
+  async function suggestTranslation() {
+    if (!active) return toast('Primero traducí la página con Punch (Alt+T).');
+    const picked = selectedTranslations();
+    if (!picked.length) return toast('Seleccioná un texto traducido por Punch para sugerir una corrección.');
+    if (!self.PunchSuggest) return toast('No se pudo abrir el editor de sugerencias.');
+    await self.PunchSuggest.run(picked, { host: HOST, toast });
+  }
+
   // ---------- Ciclo de vida ----------
 
   function shutdown() {
@@ -448,6 +469,7 @@
     isActive: () => active,
     isApplied: (n) => st.applied.get(n) === n.nodeValue,
   });
+  T.init({ shadowOf, parentOf, isActive: () => active });
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.diag) D.setConfig(msg.diag);
@@ -464,6 +486,13 @@
     }
     else if (msg.type === 'tr-es:audit') D.audit(true);
     else if (msg.type === 'tr-es:pick') keepSelectionInEnglish().catch((e) => toast('No se pudo: ' + (e?.message || e)));
+    else if (msg.type === 'tr-es:suggest') suggestTranslation().catch((e) => toast('No se pudo: ' + (e?.message || e)));
+    else if (msg.type === 'tts:start-selection') {
+      if (!T.start(true)) toast('No encontré texto legible desde esa selección.');
+    } else if (msg.type === 'tts:start-auto') {
+      if (!T.start(false)) toast('No encontré texto legible para leer en esta página.');
+    } else if (msg.type === 'tts:cmd') T.cmd(msg);
+    else if (msg.type === 'tts:ui') T.updateUI(msg.state);
   });
 
   // Al cargar (o al aparecer un iframe nuevo), preguntamos si esta pestaña está en modo traducción.

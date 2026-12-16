@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { font: 14px system-ui, sans-serif; width: 270px; margin: 12px; color: #222; }
+    body { font: 14px system-ui, sans-serif; width: 300px; margin: 12px; color: #222; }
     button { width: 100%; padding: 10px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; background: #1a73e8; color: #fff; }
     button.on { background: #5f6368; }
+    .row { display: flex; gap: 6px; margin-top: 8px; }
+    .row button { margin-top: 0; flex: 1; }
     label { display: flex; gap: 6px; align-items: center; margin: 12px 0; }
     details { margin-top: 8px; color: #555; }
-    input[type=password] { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px; }
+    input[type=password], input[type=text], select { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px; font: 13px system-ui, sans-serif; }
     small { color: #777; }
     button.sec { margin-top: 8px; padding: 7px; font-size: 13px; background: #e8f0fe; color: #1a4fa0; }
     button.danger { background: #fce8e6; color: #a50e0e; }
@@ -18,6 +20,11 @@
     fieldset label { margin: 6px 0; align-items: flex-start; }
     fieldset label small { display: block; }
     textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: 12px ui-monospace, monospace; }
+    .sug-list { max-height: 180px; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .sug-item { display: flex; align-items: flex-start; gap: 6px; padding: 6px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fafafa; font-size: 12px; color: #222; }
+    .sug-item label { margin: 0; flex: 1; display: block; cursor: pointer; }
+    .sug-item .meta { display: block; color: #666; font-size: 11px; margin-top: 2px; }
+    .sug-del { width: auto; padding: 2px 6px; font-size: 12px; background: transparent; color: #a50e0e; flex: 0 0 auto; }
   </style>
 </head>
 <body>
@@ -29,6 +36,11 @@
     <button id="perm" class="sec">Dar permiso</button>
   </p>
   <button id="toggle">Traducir esta pestaña</button>
+  <div class="row">
+    <button id="ttsStart" class="sec">🔊 Leer en voz</button>
+    <button id="ttsStop" class="sec danger" style="flex:0 0 auto;width:auto;padding:7px 10px">⏹</button>
+  </div>
+  <small style="display:block;margin-top:4px">Seleccioná texto → clic derecho → "Punch: leer desde aquí" para empezar ahí y seguir por toda la web.</small>
   <fieldset id="mode">
     <legend>Palabras técnicas</legend>
     <label><input type="radio" name="termMode" value="tecnico"> <span>Técnico <small>Deja la jerga de informática en inglés: playbook, pipeline, endpoint, payload…</small></span></label>
@@ -41,8 +53,22 @@
   </p>
   <label><input type="checkbox" id="subs"> Subtítulos en español en videos</label>
   <small style="display:block;margin:-6px 0 8px">¿Video sin subtítulos? Abrí <b>Punch Live</b> (carpeta <code>punch-live</code>): traduce el audio en vivo.</small>
-  <small>Atajo: Alt+T</small>
+  <small>Atajos: Alt+T (traducir) · Alt+L (leer en voz)</small>
   <p id="error" style="color:#c5221f;margin:8px 0 0;font-size:12px"></p>
+  <details id="sugDetails">
+    <summary>Sugerencias de traducción <small id="sugCount"></small></summary>
+    <small>Corregí cosas que traduce mal para cambiarlas automáticamente en situaciones parecidas. También podés seleccionar texto traducido → clic derecho → "Punch: sugerir traducción".</small>
+    <input type="text" id="sugEn" placeholder="Inglés (ej: deploy the stack)">
+    <input type="text" id="sugEs" placeholder="Español preferido (ej: desplegar el stack)">
+    <select id="sugMode">
+      <option value="phrase">Frase/término en situaciones parecidas</option>
+      <option value="similar">Oración parecida (mantiene números/IDs)</option>
+      <option value="exact">Solo frase completa exacta</option>
+    </select>
+    <button id="sugAdd" class="sec">Agregar sugerencia</button>
+    <div id="sugList" class="sug-list"></div>
+    <button id="sugClear" class="sec danger" hidden>Borrar todas las sugerencias</button>
+  </details>
   <details id="diag">
     <summary>Diagnóstico <small id="diagCount"></small></summary>
     <small>Registro local (no sale de tu PC) de lo que se tradujo y lo que se resistió, para ir mejorando Punch.</small>
