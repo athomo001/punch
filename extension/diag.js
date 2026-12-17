@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Diagnóstico LOCAL de Punch: mide qué se tradujo y qué se resistió en cada frame.
 // Nada sale del navegador: el reporte va al service worker y se guarda en chrome.storage.local.
 // Privacidad: URLs sin parámetros (?token=..., #...), números y emails enmascarados en las muestras.

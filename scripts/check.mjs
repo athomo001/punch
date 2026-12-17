@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Verificaciones rápidas antes de publicar (las corre la CI en cada push):
 //   - sintaxis de todos los .js de la extensión y de los scripts
 //   - manifest.json válido y archivos que referencia presentes
@@ -87,6 +89,28 @@ for (const [sentence, back, want] of alignCases) {
 }
 const kept2 = kept(G.protect('Select the Ignore outputs checkbox.', '', { builtin: false, keep: ['Ignore outputs'] }));
 kept2.join() === 'Ignore outputs' ? ok('keep en modo Literal') : bad(`keep en modo Literal -> ${kept2}`);
+
+// Sugerencias de traducción (frases, estructuras parecidas con variables, y corrección en español).
+const sugList = [
+  { id: 's1', en: 'playbook', badEs: 'libro de jugadas', es: 'guía operativa', mode: 'phrase', fixSpanish: true, enabled: true },
+  { id: 's1b', en: 'pipeline', badEs: 'tubería', es: 'canalización', mode: 'phrase', enabled: true },
+  { id: 's2', en: '3 tasks failed in job #402', badEs: '3 tareas fallaron en trabajo #402', es: '3 tareas fallaron en el trabajo #402', mode: 'similar', enabled: true },
+  { id: 's3', en: 'workflow', badEs: 'flujo', es: 'flujo de trabajo', mode: 'phrase', fixSpanish: true, enabled: true },
+];
+const sugC = G.compileSuggestions(sugList);
+const matchedIds = new Set();
+const sugLit = kept(G.protect('Run the playbooks and pipelines now.', '', { builtin: false, suggestions: sugC, matchedIds }));
+sugLit.join('|') === 'guía operativa|canalizaciones' && matchedIds.has('s1') && matchedIds.has('s1b')
+  ? ok('sugerencia phrase en modo Literal con plural')
+  : bad(`sugerencia phrase Literal -> ${JSON.stringify(sugLit)}`);
+const sugHit = G.matchWhole('15 tasks failed in job #999.', sugC);
+sugHit?.text === '15 tareas fallaron en el trabajo #999.'
+  ? ok('sugerencia similar con variables')
+  : bad(`sugerencia similar -> ${JSON.stringify(sugHit)}`);
+const esFixed = G.applySpanishFixes('Revise el libro de jugadas y el flujo de trabajo y otro flujo.', sugC, new Set());
+esFixed === 'Revise el guía operativa y el flujo de trabajo y otro flujo de trabajo.'
+  ? ok('applySpanishFixes sin doble reemplazo')
+  : bad(`applySpanishFixes -> ${JSON.stringify(esFixed)}`);
 
 if (failed) {
   console.error(`\n${failed} verificación(es) fallaron`);

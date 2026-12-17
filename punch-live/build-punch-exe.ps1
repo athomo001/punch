@@ -1,4 +1,6 @@
-﻿# Compila Punch.exe: un lanzador chico que ejecuta punch-live.ps1 dentro de un proceso llamado "Punch"
+# Punch Live — Copyright (C) 2026 Athan Espinoza
+# SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
+# Compila Punch.exe: un lanzador chico que ejecuta punch-live.ps1 dentro de un proceso llamado "Punch"
 # (así se ve con ese nombre y el ícono de la lata en el Administrador de tareas).
 # Usa el compilador de C# que ya trae Windows. Correr de nuevo sólo si se cambia este archivo;
 # los cambios en punch-live.ps1 se toman solos, porque Punch.exe lo lee al arrancar.
@@ -28,7 +30,8 @@ using System.Management.Automation.Runspaces;
 [assembly: AssemblyTitle("Punch")]
 [assembly: AssemblyProduct("Punch")]
 [assembly: AssemblyDescription("Punch Live: subtitulos en vivo traducidos al espanol")]
-[assembly: AssemblyCompany("Punch")]
+[assembly: AssemblyCompany("Athan Espinoza")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 Athan Espinoza — GNU AGPL-3.0")]
 [assembly: AssemblyVersion("__VERSION__.0")]
 [assembly: AssemblyFileVersion("__VERSION__.0")]
 

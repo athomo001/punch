@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Subtítulos en español para <video> HTML5 que ya traen subtítulos en inglés (pistas <track> / textTracks).
 // Agrega una pista "Español (Punch)" al reproductor. Si el reproductor dibuja él mismo los subtítulos
 // como texto en la página, no hace falta esto: content.js ya traduce ese texto.

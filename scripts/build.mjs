@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Empaqueta Punch para publicar. Sin dependencias: sólo Node 22+.
 //
 //   node scripts/build.mjs          -> extensión para Chrome y Firefox (lo que publica la Release)
@@ -102,13 +104,15 @@ function listFiles(dir) {
 const posix = (p) => p.split(sep).join('/');
 
 function extensionEntries(manifest) {
-  return listFiles(EXT)
+  const entries = listFiles(EXT)
     .map((full) => ({ name: posix(relative(EXT, full)), full }))
     .filter(({ name }) => !EXT_SKIP.some((re) => re.test(name)))
     .map(({ name, full }) => ({
       name,
       data: name === 'manifest.json' ? Buffer.from(JSON.stringify(manifest, null, 2) + '\n') : readFileSync(full),
     }));
+  entries.push({ name: 'LICENSE', data: readFileSync(join(ROOT, 'LICENSE')) });
+  return entries;
 }
 
 function firefoxManifest(m) {

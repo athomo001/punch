@@ -1,4 +1,6 @@
-﻿# Punch Live: subtítulos en vivo traducidos al español para CUALQUIER audio de Windows.
+# Punch Live — Copyright (C) 2026 Athan Espinoza
+# SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
+# Punch Live: subtítulos en vivo traducidos al español para CUALQUIER audio de Windows.
 # Lee el texto de "Subtítulos en directo" de Windows (accesibilidad / UI Automation),
 # lo traduce con Google y lo muestra en una barra flotante que podés mover.
 # Sin instalar nada: usa PowerShell 5.1 + .NET que ya vienen con Windows.
@@ -94,6 +96,7 @@ function Restart-LiveCaptions {
   Get-Process LiveCaptions -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   $script:lc.hwnd = [IntPtr]::Zero; $script:lc.text = $null; $script:lc.hidden = $false
   $script:lc.launched = [DateTime]::MinValue; $script:lc.tries = 0; $script:lc.since = Get-Date
+  $script:cap.completing = $null; $script:cap.queuedCur = $null
   $script:hintShown = $false
 }
 
@@ -216,7 +219,9 @@ function Test-Similar([string]$a, [string]$b) {
   return $i -ge [Math]::Max(8, [int](0.6 * $n))
 }
 
-$script:cap = @{ doneEn = ''; curEn = ''; curShownEn = ''; curChanged = [DateTime]::MinValue; lastCurReq = [DateTime]::MinValue }
+$HOLD_NEXT_MS = 650   # tiempo mínimo tras terminar de escribir antes de pasar a la frase siguiente
+$HOLD_IDLE_MS = 1800  # tiempo de lectura si todavía no llega una frase nueva
+$script:cap = @{ doneEn = ''; curEn = ''; curShownEn = ''; curChanged = [DateTime]::MinValue; lastCurReq = [DateTime]::MinValue; completing = $null; queuedCur = $null }
 
 # Historial: cada frase terminada queda guardada para releerla con la rueda mientras sigue traduciendo.
 $HISTORY_MAX = 500
@@ -249,15 +254,39 @@ function Get-Transcript {
   ($script:history | ForEach-Object { "[{0}] {1}`r`n           ({2})" -f $_.hora, $_.es, $_.en }) -join "`r`n"
 }
 
+function Commit-Completing {
+  $c = $script:cap.completing
+  if (-not $c) { return }
+  $script:cap.completing = $null
+  Add-History $c.en $c.es
+  $q = $script:cap.queuedCur
+  $script:cap.queuedCur = $null
+  $script:typer.shown = ''
+  if ($q -and -not (Test-Similar $q.en $c.en)) {
+    $script:cap.curShownEn = $q.en
+    Show-Current $q.es $q.en
+  } else {
+    $script:cap.curShownEn = ''
+    Show-Current '' ''
+  }
+}
+
 function Set-Done([string]$en, [string]$es) {
+  if ($script:cap.completing) { Commit-Completing }
   $script:cap.doneEn = $en
-  Add-History $en $es
-  Show-Prev $es
-  # Lo que estaba abajo era esta misma frase a medio decir: se limpia para no verla repetida.
-  if (Test-Similar $script:cap.curShownEn $en) { $script:cap.curShownEn = ''; Show-Current '' '' }
+  $script:cap.completing = @{ en = $en; es = $es; typedAt = $null }
+  $script:cap.queuedCur = $null
+  # Muestra la frase terminada completa en $caption hasta que termine de escribirse y pase la pausa de lectura.
+  $script:cap.curShownEn = $en
+  Show-Current $es $en
 }
 function Set-Current([string]$en, [string]$es) {
   if (Test-Similar $en $script:cap.doneEn) { return } # llegó tarde: esa frase ya está arriba
+  if ($script:cap.completing) {
+    if (Test-Similar $en $script:cap.completing.en) { return }
+    $script:cap.queuedCur = @{ en = $en; es = $es }
+    return
+  }
   $script:cap.curShownEn = $en
   Show-Current $es $en
 }
@@ -428,39 +457,75 @@ function Set-LabelText($label, [string]$t) { if ($label.Text -ne $t) { $label.Te
 
 # Recorta el comienzo del texto (por palabras) hasta que entre en la etiqueta: lo nuevo siempre se ve.
 $fitFlags = [System.Windows.Forms.TextFormatFlags]'WordBreak, TextBoxControl'
-function Get-Fitted($label, [string]$text) {
-  if (-not $text) { return '' }
+function Get-FitSetup($label) {
   $w = $label.ClientSize.Width - $label.Padding.Horizontal
   $h = $label.ClientSize.Height - $label.Padding.Vertical
-  if ($w -le 20 -or $h -le 5) { return $text }
+  if ($w -le 20 -or $h -le 5) { return $null }
   $box = New-Object System.Drawing.Size($w, [int]::MaxValue)
   # Se cuentan renglones (no píxeles): la altura de un renglón medido puede pasar por poco la de la etiqueta.
   $lineH = [System.Windows.Forms.TextRenderer]::MeasureText('Ág', $label.Font, $box, $fitFlags).Height
   $maxH = [Math]::Max(1, [Math]::Floor(($h + 4) / $lineH)) * $lineH
-  $fits = { param($t) [System.Windows.Forms.TextRenderer]::MeasureText($t, $label.Font, $box, $fitFlags).Height -le $maxH }
-  if (& $fits $text) { return $text }
-  $words = $text -split ' '
-  for ($i = 1; $i -lt $words.Count; $i++) {
-    $t = '… ' + ($words[$i..($words.Count - 1)] -join ' ')
-    if (& $fits $t) { return $t }
-  }
-  return '… ' + $words[-1]
+  @{ box = $box; maxH = $maxH }
 }
 
-# Máquina de escribir: `target` es lo que hay que mostrar, `shown` lo que ya se ve.
-# El temporizador $anim agrega letras hasta alcanzarlo. shown = $null -> mostrar de una (sin animar).
+function Get-FittedParts($label, [string]$text) {
+  if (-not $text) { return @{ overflow = ''; visible = '' } }
+  $s = Get-FitSetup $label
+  if (-not $s) { return @{ overflow = ''; visible = $text } }
+  $fits = { param($t) [System.Windows.Forms.TextRenderer]::MeasureText($t, $label.Font, $s.box, $fitFlags).Height -le $s.maxH }
+  if (& $fits $text) { return @{ overflow = ''; visible = $text } }
+  $words = $text -split ' '
+  if ($words.Count -le 1) { return @{ overflow = ''; visible = $text } }
+  $lo = 1; $hi = $words.Count - 1; $best = $words.Count - 1
+  while ($lo -le $hi) {
+    $mid = [int](($lo + $hi) / 2)
+    if (& $fits ($words[$mid..($words.Count - 1)] -join ' ')) { $best = $mid; $hi = $mid - 1 }
+    else { $lo = $mid + 1 }
+  }
+  @{ overflow = ($words[0..($best - 1)] -join ' '); visible = ($words[$best..($words.Count - 1)] -join ' ') }
+}
+
+function Get-Fitted($label, [string]$text) {
+  if (-not $text) { return '' }
+  $s = Get-FitSetup $label
+  if (-not $s) { return $text }
+  $fits = { param($t) [System.Windows.Forms.TextRenderer]::MeasureText($t, $label.Font, $s.box, $fitFlags).Height -le $s.maxH }
+  if (& $fits $text) { return $text }
+  $words = $text -split ' '
+  if ($words.Count -le 1) { return $text }
+  $lo = 1; $hi = $words.Count - 1; $best = $words.Count - 1
+  while ($lo -le $hi) {
+    $mid = [int](($lo + $hi) / 2)
+    if (& $fits ('… ' + ($words[$mid..($words.Count - 1)] -join ' '))) { $best = $mid; $hi = $mid - 1 }
+    else { $lo = $mid + 1 }
+  }
+  return '… ' + ($words[$best..($words.Count - 1)] -join ' ')
+}
+
+function Render-LiveCaption {
+  $parts = Get-FittedParts $caption ([string]$script:typer.shown)
+  $recent = Get-RecentText $script:history.Count
+  $prevFull = if ($parts.overflow) { ($recent + ' ' + $parts.overflow).Trim() } else { $recent }
+  Set-LabelText $prev (Get-Fitted $prev $prevFull)
+  Set-LabelText $caption $parts.visible
+}
+
+# Máquina de escribir: `target` es el texto completo sin recortar, `shown` lo ya escrito.
+# El desplazamiento al renglón de arriba ocurre al dibujar (Render-LiveCaption), nunca reiniciando `shown`.
 $script:typer = @{ target = ''; shown = $null }
 
 function Update-View {
   $i = $script:histIdx
   if ($null -eq $i) {
     Set-LabelText $status ('Punch Live  ' + $script:liveView.status)
-    Set-LabelText $prev (Get-Fitted $prev (Get-RecentText $script:history.Count))
-    $script:typer.target = Get-Fitted $caption $script:liveView.cur
+    $script:typer.target = $script:liveView.cur
     if ($null -eq $script:typer.shown -or -not $cfg.typewriter) {
       $script:typer.shown = $script:typer.target
-      Set-LabelText $caption $script:typer.target
-    } # si no, $anim lo va escribiendo
+      Render-LiveCaption
+    } else {
+      # Actualiza $prev aunque $caption siga escribiendo
+      Render-LiveCaption
+    }
     Set-LabelText $english $(if ($cfg.showEnglish) { $script:liveView.en } else { '' })
     $caption.ForeColor = $colorLive
   } else {
@@ -634,14 +699,25 @@ $anim.Interval = 40
 $anim.Add_Tick({
   if ($null -ne $script:histIdx -or $null -eq $script:typer.shown) { return }
   $s = $script:typer.shown; $t = $script:typer.target
-  if ($s -eq $t) { return }
-  $n = [Math]::Min($s.Length, $t.Length); $k = 0
-  while ($k -lt $n -and $s[$k] -eq $t[$k]) { $k++ }
-  if ($k -lt $s.Length) { $s = $t.Substring(0, $k) } # Google cambió el final de la frase: se reescribe desde ahí
-  $rest = $t.Length - $s.Length
-  $step = [Math]::Min($rest, [Math]::Max(1, [int][Math]::Ceiling($rest / 10)))
-  $script:typer.shown = $t.Substring(0, $s.Length + $step)
-  $caption.Text = $script:typer.shown
+  if ($s -ne $t) {
+    $n = [Math]::Min($s.Length, $t.Length); $k = 0
+    while ($k -lt $n -and $s[$k] -eq $t[$k]) { $k++ }
+    if ($k -lt $s.Length) { $s = $t.Substring(0, $k) } # Google cambió el final de la frase: se reescribe desde ahí
+    $rest = $t.Length - $s.Length
+    $step = [Math]::Min($rest, [Math]::Max(1, [int][Math]::Ceiling($rest / 10)))
+    $script:typer.shown = $t.Substring(0, $s.Length + $step)
+    Render-LiveCaption
+    return
+  }
+  if ($script:cap.completing) {
+    if ($null -eq $script:cap.completing.typedAt) {
+      $script:cap.completing.typedAt = Get-Date
+      return
+    }
+    $elapsed = ((Get-Date) - $script:cap.completing.typedAt).TotalMilliseconds
+    $wait = if ($script:cap.queuedCur) { $HOLD_NEXT_MS } else { $HOLD_IDLE_MS }
+    if ($elapsed -ge $wait) { Commit-Completing }
+  }
 })
 
 # ---------- Bucle ----------
