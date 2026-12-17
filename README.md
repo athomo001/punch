@@ -36,6 +36,21 @@ Punch nació estudiando cursos técnicos en inglés en plataformas de e-learning
 - **Punch Live:** para videos sin subtítulos, reuniones o webinars. Usa los *Subtítulos en directo* de Windows para pasar el audio a texto y lo muestra traducido en una barra que se puede mover y agrandar. Las palabras aparecen letra por letra y deja ver las frases anteriores.
 - **Diagnóstico local:** registra qué partes de una página no se pudieron traducir, para mejorar Punch. El registro no sale de tu PC.
 
+## Webs de cursos donde el traductor del navegador falla (y Punch sí funciona)
+
+Muchas plataformas de capacitación técnica arman sus lecciones de forma que el traductor integrado de Chrome/Edge solo traduce el menú exterior y deja el curso en inglés (o lo rompe). Punch está pensado justamente para esos casos:
+
+| Tipo de plataforma / curso | Por qué falla el traductor común | Cómo lo resuelve Punch |
+|---|---|---|
+| **Docebo** (p. ej. portales como *Palo Alto Networks Beacon*) | Usa **Angular**, **Shadow DOM** (incluso cerrado), iframes y editores de código (**Monaco**) que se rompen si se traducen. | Entra en Shadow DOM abierto/cerrado, observa cambios dinámicos de Angular y saltea a propósito `.monaco-editor`. |
+| **Cursos con lanzador SCORM / xAPI** (LMS corporativos, Moodle, Canvas, etc.) | Abren cada módulo dentro de un `<iframe>` de otro dominio o ruta aislada que el traductor del navegador ignora. | Se inyecta en todos los frames (`all_frames: true`) y coordina los iframes desde el service worker. |
+| **Articulate Rise 360** y **Articulate Storyline** | Mezclan iframes, contenido dinámico al pasar de diapositiva y etiquetas `translate="no"` / `notranslate`. | Ignora `translate="no"` y retraduce cada bloque nuevo en cuanto aparece en el DOM. |
+| **Adobe Captivate, iSpring, Adapt, H5P y Lectora** | Generan actividades, cuestionarios y tarjetas que reemplazan texto en vivo dentro de contenedores o iframes. | Usa `MutationObserver` en cada frame y Shadow Root para traducir las preguntas y opciones nuevas al instante. |
+| **Plataformas en Angular / React / Vue y Web Components** | Renderizan texto tarde o reescriben el DOM constantemente al hacer clic o cambiar de pestaña. | Mantiene caché por frase para retraducir al instante cuando el framework actualiza el texto. |
+| **Videos técnicos con o sin subtítulos** | Los reproductores con pistas en inglés no traen español, o directamente no tienen subtítulos. | Agrega la pista **Español (Punch)** en `<video>` HTML5 con pistas en inglés; si no hay subtítulos, **Punch Live** traduce el audio en vivo. |
+
+> **Aclaración:** si un curso exportó las diapositivas como **imágenes**, **`<canvas>`** o **PDF incrustado** (sin texto real en el HTML), ningún traductor de página puede leer ese texto; en esos casos podés apoyarte en **Punch Live** para traducir el audio del instructor.
+
 ## Instalación
 
 Descargá los archivos desde la **[última versión](https://github.com/athomo001/punch/releases/latest)**.
