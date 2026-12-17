@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Corre en CADA frame (página principal + iframes de cursos, incluso de otro dominio).
 // Secciones: Config · Filtros · Estado · Recolector (DOM) · Cola/Transporte · Ciclo de vida.
 (() => {

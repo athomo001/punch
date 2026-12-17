@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Corre en el "mundo" de la página, antes que sus scripts. Marca los elementos que crean
 // Shadow DOM tarde (componentes que se cargan después), para que content.js los encuentre.
 (() => {

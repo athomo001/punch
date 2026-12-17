@@ -1,4 +1,6 @@
-﻿# Punch Live: subtítulos en vivo traducidos al español para CUALQUIER audio de Windows.
+# Punch Live — Copyright (C) 2026 Athan Espinoza
+# SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
+# Punch Live: subtítulos en vivo traducidos al español para CUALQUIER audio de Windows.
 # Lee el texto de "Subtítulos en directo" de Windows (accesibilidad / UI Automation),
 # lo traduce con Google y lo muestra en una barra flotante que podés mover.
 # Sin instalar nada: usa PowerShell 5.1 + .NET que ya vienen con Windows.

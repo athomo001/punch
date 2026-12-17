@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Glosario técnico de Punch (modo "Técnico"): términos de informática que NO se traducen.
 // Cómo funciona: antes de mandar el texto a Google, cada término se envuelve en <span translate="no">,
 // y Google lo deja tal cual (probado: "Run the playbook" -> "Ejecute el playbook", no "libro de jugadas").

@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Versionado de Punch a partir de los tags de git (vX.Y.Z). No modifica archivos: el número se escribe
 // sólo en el manifest del paquete (scripts/build.mjs con PUNCH_VERSION), así no hay commits del bot
 // ni conflictos al mergear develop -> main.

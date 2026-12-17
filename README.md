@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/athomo001/punch/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/athomo001/punch?label=versi%C3%B3n&color=ef3340"></a>
   <a href="https://github.com/athomo001/punch/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/athomo001/punch/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-blue"></a>
+  <a href="LICENSE"><img alt="Licencia GNU AGPL-3.0" src="https://img.shields.io/badge/licencia-AGPL--3.0-blue"></a>
   <a href="https://github.com/sponsors/athomo001"><img alt="Apoyar en GitHub Sponsors" src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=githubsponsors&logoColor=white"></a>
 </p>
 
@@ -147,6 +147,8 @@ Si Punch te ahorra horas de curso, podés apoyarlo en **[GitHub Sponsors](https:
 - Punch **no está afiliado, respaldado ni patrocinado** por Google, Microsoft, Mozilla, Palo Alto Networks ni ninguna otra empresa mencionada. Las marcas y nombres de productos que aparecen (también en el glosario) pertenecen a sus dueños y se usan solo para identificarlos.
 - El uso del servicio gratuito de Google Translate queda sujeto a sus condiciones. Cada usuario es responsable de respetar las condiciones de uso y los derechos de autor de los sitios y cursos que traduce. Punch está pensado para uso personal: leer y entender contenido al que ya tenés acceso.
 
-## Licencia
+## Autor y licencia
 
-[MIT](LICENSE) © 2026 athomo001
+Creado por **Athan Espinoza**.
+
+[GNU AGPL-3.0](LICENSE) © 2026 Athan Espinoza

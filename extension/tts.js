@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Lectura en voz alta (TTS) de Punch: empieza en el texto seleccionado y sigue por toda la página.
 // Soporta Shadow DOM abierto/cerrado, contenido dinámico y coordinación entre iframes y el frame principal.
 (() => {

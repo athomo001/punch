@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Verificaciones rápidas antes de publicar (las corre la CI en cada push):
 //   - sintaxis de todos los .js de la extensión y de los scripts
 //   - manifest.json válido y archivos que referencia presentes

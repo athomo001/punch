@@ -109,3 +109,7 @@ El texto en inglés de los subtítulos se manda a Google Translate para traducir
 ---
 
 *Para quien mantiene el programa:* `punch-live.ps1` es el programa. `Punch.exe` es un lanzador opcional que lo lee al arrancar: se compila con `powershell -ExecutionPolicy Bypass -File build-punch-exe.ps1` y solo hace falta repetirlo si cambia el lanzador.
+
+---
+
+Por **Athan Espinoza** · Licencia [GNU AGPL-3.0](../LICENSE) © 2026 Athan Espinoza.

@@ -1,3 +1,5 @@
+// Punch — Copyright (C) 2026 Athan Espinoza
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 // Service worker: traduce textos, guarda el estado por pestaña y coordina todos los frames.
 // Secciones: Config · Caché · Motores (Strategy) · Límite de concurrencia · Traducción · Estado · Mensajes.
 
