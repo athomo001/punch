@@ -113,6 +113,16 @@ self.PunchGlossary = (() => {
   const termsRe = build(TERMS, 'gi', true);
   const namesRe = build(NAMES, 'g', false);
 
+  // Términos técnicos que Google suele traducir mal y conviene fijar en español.
+  const BUILTIN_MAP = {
+    spawner: 'proceso lanzador',
+    spawners: 'proceso lanzador',
+  };
+  const builtinMap = {
+    re: build(Object.keys(BUILTIN_MAP), 'gi', false),
+    map: new Map(Object.entries(BUILTIN_MAP)),
+  };
+
   // "Pull-Request", "pull  request" y "pull request" son la misma entrada.
   const norm = (s) => s.toLowerCase().replace(/[\s-]+/g, ' ');
 
@@ -194,6 +204,7 @@ self.PunchGlossary = (() => {
     }
     findAll(c.re, text, 0, found, (w) => customOut(w, c)); // lo tuyo manda
     if (opts.builtin !== false) {
+      findAll(builtinMap.re, text, 1, found, (w) => customOut(w, builtinMap, true));
       findAll(namesRe, text, 1, found);
       findAll(termsRe, text, 1, found);
       PATTERNS.forEach((re) => findAll(re, text, 2, found));
@@ -223,7 +234,7 @@ self.PunchGlossary = (() => {
     s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
       if (e[0] === '#') {
         const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-        return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m; // fuera de rango tiraría RangeError
+        return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m; // fuera de rango lanzaría RangeError
       }
       return ENTITIES[e.toLowerCase()] ?? m;
     });

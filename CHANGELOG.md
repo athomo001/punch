@@ -1,8 +1,8 @@
 # Cambios
 
-Todos los cambios importantes de Punch se anotan acá. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
+Todos los cambios importantes de Punch se anotan aquí. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/).
 
-Cada Release de GitHub trae además notas automáticas con todos los commits. Acá se resumen los cambios importantes.
+Cada Release de GitHub trae además notas automáticas con todos los commits. Aquí se resumen los cambios importantes.
 
 ## [Sin publicar]
 

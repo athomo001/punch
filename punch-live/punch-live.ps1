@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later (GNU AGPL v3, ver LICENSE)
 # Punch Live: subtítulos en vivo traducidos al español para CUALQUIER audio de Windows.
 # Lee el texto de "Subtítulos en directo" de Windows (accesibilidad / UI Automation),
-# lo traduce con Google y lo muestra en una barra flotante que podés mover.
+# Lo traduce con Google y lo muestra en una barra flotante que puedes mover.
 # Sin instalar nada: usa PowerShell 5.1 + .NET que ya vienen con Windows.
 #
 # Uso: doble clic en "Punch Live.cmd".
@@ -23,7 +23,7 @@ public static class PunchWin {
   [DllImport("user32.dll")] public static extern bool ReleaseCapture();
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, int w, int l);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
-  // Lo mismo que apretar Win+Ctrl+L (abre/cierra "Subtítulos en directo").
+  // Lo mismo que presionar Win+Ctrl+L (abre/cierra "Subtítulos en directo").
   public static void WinCtrlL() {
     byte[] keys = { 0x5B, 0x11, 0x4C };
     foreach (byte k in keys) keybd_event(k, 0, 0, UIntPtr.Zero);
@@ -321,17 +321,21 @@ $script:pending = $null
 $script:pendingText = ''
 $script:pendingKind = ''
 
-# Glosario: "traducción mala = como querés que aparezca". Se aplica después de traducir.
+# Glosario: "traducción mala = como quieres que aparezca". Se aplica después de traducir.
 $glossaryFile = Join-Path $(if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }) 'glosario.txt'
 if (-not (Test-Path $glossaryFile)) {
   @(
-    '# Glosario de Punch Live: "traducción mala = como querés que aparezca". Una por línea.'
+    '# Glosario de Punch Live: "traducción mala = como quieres que aparezca". Una por línea.'
     '# Se aplica después de traducir, sin importar mayúsculas. Las líneas con # se ignoran.'
-    '# Guardá el archivo y reiniciá Punch Live para que tome los cambios.'
+    '# Guarda el archivo y reinicia Punch Live para que tome los cambios.'
     'libros de jugadas = playbooks'
     'libro de jugadas = playbook'
     'manuales de estrategias = playbooks'
     'manual de estrategias = playbook'
+    'engendradores = proceso lanzador'
+    'engendrador = proceso lanzador'
+    'spawners = proceso lanzador'
+    'spawner = proceso lanzador'
   ) | Set-Content -Path $glossaryFile -Encoding UTF8
 }
 $script:glossary = @(Get-Content $glossaryFile -Encoding UTF8 | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
@@ -435,7 +439,7 @@ $form.Controls.AddRange(@($caption, $prev, $english, $status))
 $dbProp = [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic,Instance')
 foreach ($c in @($form, $prev, $caption, $english, $status)) { $dbProp.SetValue($c, $true, $null) }
 
-# Lo que llega en vivo se guarda acá; Update-View decide si mostrarlo o mostrar el historial.
+# Lo que llega en vivo se guarda aquí; Update-View decide si mostrarlo o mostrar el historial.
 $script:liveView = @{ prev = ''; cur = ''; en = ''; status = '' }
 $colorLive = [System.Drawing.Color]::White
 $colorHist = [System.Drawing.Color]::FromArgb(255, 232, 150) # amarillo suave = estás viendo el historial
@@ -736,7 +740,7 @@ $timer.Add_Tick({
       $script:hintShown = $true
     } elseif (((Get-Date) - $script:lc.since).TotalSeconds -gt 20 -and -not $script:lc.slowHint) {
       # Primera vez: Windows muestra un aviso que hay que aceptar y baja el idioma.
-      Set-Status '· ¿tarda? Si ves la ventana de Windows, aceptá el aviso y elegí Inglés. Clic derecho = reabrir'
+      Set-Status '· ¿tarda? Si ves la ventana de Windows, acepta el aviso y elige Inglés. Clic derecho = reabrir'
       $script:lc.slowHint = $true
     }
     return

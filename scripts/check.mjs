@@ -72,6 +72,10 @@ for (const [text, want, notWant] of cases) {
 }
 const custom = kept(G.protect('Two pipelines.', 'pipeline = canalización'));
 custom[0] === 'canalizaciones' ? ok('Mis términos con plural') : bad(`Mis términos con plural -> ${custom}`);
+const spawnerOut = kept(G.protect('Spawners and a spawner.', ''));
+spawnerOut.join('|') === 'Proceso lanzador|proceso lanzador'
+  ? ok('glosario traducción fija Spawners')
+  : bad(`glosario Spawners -> ${JSON.stringify(spawnerOut)}`);
 const round = G.unprotect('la <span translate="no">payload</span> "x" y <span translate="no">endpoint</span> . &lt;b&gt; &#99999999;');
 round === 'la payload "x" y endpoint. <b> &#99999999;' ? ok('unprotect') : bad(`unprotect -> ${JSON.stringify(round)}`);
 

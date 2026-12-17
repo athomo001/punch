@@ -128,7 +128,7 @@
       retranslate();
     })
   );
-  // Se guarda mientras escribís (si cerrás el popup sin tocar el botón, no se pierde nada).
+  // Se guarda mientras escribes (si cierras el popup sin tocar el botón, no se pierde nada).
   // El botón además re-traduce las pestañas abiertas con los términos nuevos.
   let saveTimer = null;
   const store = () => {

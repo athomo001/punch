@@ -104,7 +104,7 @@
     const esInput = document.createElement('input');
     esInput.type = 'text';
     esInput.value = badEs;
-    esInput.placeholder = 'Escribí cómo debería traducirse…';
+    esInput.placeholder = 'Escribe cómo debería traducirse…';
     esInput.required = true;
     esLbl.append(esInput);
 
@@ -187,7 +187,7 @@
       const cleanEn = enInput.value.trim();
       const cleanEs = esInput.value.trim();
       if (!cleanEn || !cleanEs) {
-        err.textContent = 'Completá el texto en inglés y tu traducción en español.';
+        err.textContent = 'Completa el texto en inglés y tu traducción en español.';
         return;
       }
       saveBtn.disabled = true;

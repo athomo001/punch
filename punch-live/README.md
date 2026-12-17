@@ -4,7 +4,7 @@ Punch Live pone una barra flotante con subtítulos **en español** sobre lo que 
 
 Funciona así: Windows escucha el audio y lo pasa a texto en inglés (la función **Subtítulos en directo**), y Punch Live traduce ese texto al español en el momento.
 
-## Qué necesitás
+## Qué necesitas
 
 - **Windows 11** (versión 22H2 o más nueva), que es el que trae Subtítulos en directo.
 - **Internet**, porque la traducción se hace con Google.
@@ -12,13 +12,13 @@ Funciona así: Windows escucha el audio y lo pasa a texto en inglés (la funció
 
 ## Cómo abrirlo
 
-1. Entrá a esta carpeta y hacé doble clic en **`Punch Live.cmd`** (o en **`Punch.exe`**, si lo compilaste: ver al final).
-2. Punch Live abre los Subtítulos en directo de Windows solo. **No hace falta apretar Win+Ctrl+L**: si lo apretás con los subtítulos ya abiertos, los cerrás.
-3. Poné el video. Cuando se empieza a hablar, aparece la traducción.
+1. Entra a esta carpeta y haz doble clic en **`Punch Live.cmd`** (o en **`Punch.exe`**, si lo compilaste: ver al final).
+2. Punch Live abre los Subtítulos en directo de Windows por sí solo. **No hace falta presionar Win+Ctrl+L**: si lo presionas con los subtítulos ya abiertos, los cierras.
+3. Pon el video. Cuando se empieza a hablar, aparece la traducción.
 
 ### La primera vez
 
-Windows muestra un aviso de privacidad y puede pedir que bajes el idioma inglés. Aceptá el aviso y elegí **Inglés (Estados Unidos)**. Es una sola vez. Mientras ese aviso esté abierto, Punch Live espera y no oculta la ventana de Windows.
+Windows muestra un aviso de privacidad y puede pedir que descargues el idioma inglés. Acepta el aviso y elige **Inglés (Estados Unidos)**. Es una sola vez. Mientras ese aviso esté abierto, Punch Live espera y no oculta la ventana de Windows.
 
 ## Cómo se lee la barra
 
@@ -31,7 +31,7 @@ La frase que se está diciendo ahora, más grande            ← en vivo, letra 
 - **Arriba, en gris**: las últimas frases ya terminadas. No cambian más.
 - **Abajo, en blanco y más grande**: la frase que se está diciendo. Se va escribiendo letra por letra y se puede corregir sola mientras la persona sigue hablando.
 
-Mensajes de estado que podés ver:
+Mensajes de estado que puedes ver:
 
 | Estado | Qué significa |
 |---|---|
@@ -59,7 +59,7 @@ Punch Live recuerda dónde dejaste la barra, su tamaño y tus opciones para la p
 - **Ocultar subtítulos originales (inglés)**: esconde la ventana de Windows para que no tape. Viene activado.
 - **Mostrar también el inglés (chico)**: agrega el texto original abajo, útil para aprender.
 - **Texto centrado**: estilo cine. Si no, va alineado a la izquierda.
-- **Escribir letra por letra**: si preferís que la frase aparezca de una, desactivalo.
+- **Escribir letra por letra**: si prefieres que la frase aparezca de golpe, desactívalo.
 - **Fondo más transparente**.
 - **Volver al vivo (Esc)**.
 - **Guardar transcripción en Descargas** / **Copiar transcripción**: todo lo traducido, con la hora y el inglés original. Sirve como apunte de la clase.
@@ -71,40 +71,40 @@ Punch Live recuerda dónde dejaste la barra, su tamaño y tus opciones para la p
 
 Google a veces traduce términos de informática de forma rara, por ejemplo "playbook" como "libro de jugadas". Eso se corrige en **`glosario.txt`**, que está en esta misma carpeta:
 
-1. Abrilo con el Bloc de notas.
-2. Agregá una línea por palabra: **`traducción mala = como querés que aparezca`**. Ejemplos:
+1. Ábrelo con el Bloc de notas.
+2. Agrega una línea por palabra: **`traducción mala = como quieres que aparezca`**. Ejemplos:
    ```
    libro de jugadas = playbook
    canalización = pipeline
    guión = script
    ```
-3. Guardá el archivo y **cerrá y volvé a abrir Punch Live**.
+3. Guarda el archivo y **cierra y vuelve a abrir Punch Live**.
 
-No importan las mayúsculas. Las líneas que empiezan con `#` se ignoran. Poné el plural antes o después, da igual: Punch Live prueba las frases más largas primero.
+No importan las mayúsculas. Las líneas que empiezan con `#` se ignoran. Pon el plural antes o después, da igual: Punch Live prueba las frases más largas primero.
 
 ## Problemas comunes
 
 **No aparece nada / se queda en "Abriendo Subtítulos en directo…"**
-Si ves la ventana de Windows con un aviso, aceptalo y elegí Inglés. Si no, usá clic derecho → **Reabrir los subtítulos de Windows**.
+Si ves la ventana de Windows con un aviso, acéptalo y elige Inglés. Si no, usa clic derecho → **Reabrir los subtítulos de Windows**.
 
 **Dice "esperando que se hable en inglés" pero el video está sonando**
-Fijate que el audio salga por los parlantes o auriculares normales de la PC. En la configuración de Subtítulos en directo (el engranaje en la ventana de Windows), el idioma tiene que ser Inglés.
+Revisa que el audio salga por los altavoces o audífonos normales del PC. En la configuración de Subtítulos en directo (el engranaje en la ventana de Windows), el idioma tiene que ser Inglés.
 
 **La traducción va atrasada**
 Es normal un segundo o dos: primero Windows tiene que entender la frase y después se traduce. Las frases largas sin pausas tardan un poco más.
 
 **Traduce mal un término técnico**
-Agregalo al glosario (ver arriba).
+Agrégalo al glosario (ver arriba).
 
 **La barra desapareció de la pantalla**
-Cerrá y abrí Punch Live: si quedó fuera de la pantalla, vuelve sola al centro abajo.
+Cierra y abre Punch Live: si quedó fuera de la pantalla, vuelve sola al centro abajo.
 
 **Dice "Punch Live ya está abierto"**
-Ya hay uno abierto (quizás detrás de otra ventana). Buscalo en la barra de tareas.
+Ya hay uno abierto (quizás detrás de otra ventana). Búscalo en la barra de tareas.
 
 ## Privacidad
 
-El texto en inglés de los subtítulos se manda a Google Translate para traducirlo. El audio no sale de la PC: el reconocimiento de voz lo hace Windows en tu equipo. Las transcripciones solo se guardan si las guardás vos desde el menú.
+El texto en inglés de los subtítulos se manda a Google Translate para traducirlo. El audio no sale del PC: el reconocimiento de voz lo hace Windows en tu equipo. Las transcripciones solo se guardan si las guardas tú desde el menú.
 
 ---
 

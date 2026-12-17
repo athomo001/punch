@@ -401,7 +401,7 @@
   }
 
   async function keepSelectionInEnglish() {
-    if (!active) return toast('Primero traducí la página con Punch (Alt+T).');
+    if (!active) return toast('Primero traduce la página con Punch (Alt+T).');
     const picked = selectedTranslations();
     if (!picked.length) return toast('Eso no lo tradujo Punch, o ya está en inglés.');
 
@@ -425,9 +425,9 @@
   }
 
   async function suggestTranslation() {
-    if (!active) return toast('Primero traducí la página con Punch (Alt+T).');
+    if (!active) return toast('Primero traduce la página con Punch (Alt+T).');
     const picked = selectedTranslations();
-    if (!picked.length) return toast('Seleccioná un texto traducido por Punch para sugerir una corrección.');
+    if (!picked.length) return toast('Selecciona un texto traducido por Punch para sugerir una corrección.');
     if (!self.PunchSuggest) return toast('No se pudo abrir el editor de sugerencias.');
     await self.PunchSuggest.run(picked, { host: HOST, toast });
   }
