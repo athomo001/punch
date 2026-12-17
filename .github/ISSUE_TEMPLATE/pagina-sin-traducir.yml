@@ -6,7 +6,7 @@ body:
     id: url
     attributes:
       label: Página
-      description: Dirección de la página (sin datos personales). Si es un curso privado, contá en qué plataforma.
+      description: Dirección de la página (sin datos personales). Si es un curso privado, indica en qué plataforma.
     validations:
       required: true
   - type: textarea
@@ -30,4 +30,4 @@ body:
     id: diag
     attributes:
       label: Registro de diagnóstico (opcional)
-      description: Popup → Diagnóstico → "⚑ Esta página tiene partes sin traducir" → "Descargar registro". Revisalo antes de adjuntarlo (contiene direcciones de páginas).
+      description: Popup → Diagnóstico → "⚑ Esta página tiene partes sin traducir" → "Descargar registro". Revísalo antes de adjuntarlo (contiene direcciones de páginas).

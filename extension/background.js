@@ -4,7 +4,7 @@
 // Secciones: Config · Caché · Motores (Strategy) · Límite de concurrencia · Traducción · Estado · Mensajes.
 
 // self.PunchGlossary: términos técnicos que no se traducen (modo Técnico).
-// Chrome (service worker) lo carga acá; Firefox lo carga antes desde manifest "background.scripts".
+// Chrome (service worker) lo carga aquí; Firefox lo carga antes desde manifest "background.scripts".
 if (typeof importScripts === 'function' && !self.PunchGlossary) importScripts('glossary.js');
 
 // ---------- Config ----------
@@ -20,7 +20,7 @@ function cacheSet(k, v) {
 }
 
 // ---------- Motores (Strategy) ----------
-// Para agregar otro (DeepL, LibreTranslate...), sumar una función (texts[]) -> Promise<string[]> acá.
+// Para agregar otro (DeepL, LibreTranslate...), suma una función (texts[]) -> Promise<string[]> aquí.
 class HttpError extends Error {
   constructor(status, msg) {
     super(msg);

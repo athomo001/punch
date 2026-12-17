@@ -2,7 +2,7 @@
 
 ## Reportar una vulnerabilidad
 
-**No abras un issue público.** Usá el reporte privado de GitHub: pestaña **Security → Report a vulnerability** de este repositorio. Contá qué pasa, cómo reproducirlo y qué versión usás. La idea es responder dentro de los 7 días y publicar el arreglo en una versión nueva, con crédito para quien lo reportó si así lo quiere.
+**No abras un issue público.** Usa el reporte privado de GitHub: pestaña **Security → Report a vulnerability** de este repositorio. Cuenta qué pasa, cómo reproducirlo y qué versión usas. La idea es responder dentro de los 7 días y publicar el arreglo en una versión nueva, con crédito para quien lo reportó si así lo quiere.
 
 Solo se mantiene la última versión publicada.
 

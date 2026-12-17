@@ -1,6 +1,6 @@
-﻿# Glosario de Punch Live: "traducción mala = como querés que aparezca". Una por línea.
+# Glosario de Punch Live: "traducción mala = como quieres que aparezca". Una por línea.
 # Se aplica después de traducir, sin importar mayúsculas. Las líneas con # se ignoran.
-# Guardá el archivo y reiniciá Punch Live para que tome los cambios.
+# Guarda el archivo y reinicia Punch Live para que tome los cambios.
 libros de jugadas = playbooks
 libro de jugadas = playbook
 manuales de estrategias = playbooks
@@ -33,3 +33,7 @@ Acciones de GitHub = GitHub Actions
 Equipos de Microsoft = Microsoft Teams
 Tallo de frijol elástico = Elastic Beanstalk
 fuego salvaje = WildFire
+engendradores = proceso lanzador
+engendrador = proceso lanzador
+spawners = proceso lanzador
+spawner = proceso lanzador
